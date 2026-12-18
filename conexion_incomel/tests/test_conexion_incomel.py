@@ -36,9 +36,11 @@ class TestConexionIncomel(TransactionCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.conexion = cls.env['conexion.incomel.conexion'].create({
+            'name': 'Conexión de prueba',
             'url': 'https://x.example.com/', 'db_name': 'db',
             'username': 'u', 'api_key': 'k'})
         cls.descarga = cls.env['conexion.incomel.descarga'].create({
+            'name': 'Descarga de prueba',
             'conexion_id': cls.conexion.id,
             'model_id': cls.env['ir.model']._get('res.partner.category').id,
             'domain': "[('name', 'ilike', 'a')]"})
@@ -103,3 +105,79 @@ class TestConexionIncomel(TransactionCase):
         with self.assertRaises(UserError):
             self.descarga.action_cargar()
         self.assertEqual(self.descarga.state, 'obtenido')
+
+    # ------------------------------------------------------------ versión 1.1
+    def test_name_requerido(self):
+        with self.assertRaises(Exception), self.cr.savepoint():
+            self.env['conexion.incomel.conexion'].create({
+                'url': 'https://x.example.com', 'db_name': 'db',
+                'username': 'u', 'api_key': 'k'})
+        with self.assertRaises(Exception), self.cr.savepoint():
+            self.env['conexion.incomel.descarga'].create({
+                'conexion_id': self.conexion.id})
+
+    def test_name_es_rec_name(self):
+        self.assertEqual(self.conexion.display_name, 'Conexión de prueba')
+        self.assertEqual(self.descarga.display_name, 'Descarga de prueba')
+        res = self.env['conexion.incomel.conexion'].name_search('de prueba')
+        self.assertIn(self.conexion.id, [r[0] for r in res])
+
+    def test_model_name_sigue_al_modelo(self):
+        self.assertEqual(self.descarga.model_name, 'res.partner.category')
+        self.descarga.model_id = self.env['ir.model']._get('res.country')
+        self.assertEqual(self.descarga.model_name, 'res.country')
+
+    def test_onchange_modelo_reinicia_dominio(self):
+        self.descarga.model_id = self.env['ir.model']._get('res.country')
+        self.descarga._onchange_model_id()
+        self.assertEqual(self.descarga.domain, '[]')
+
+    def test_recurrente_por_defecto_falso(self):
+        self.assertFalse(self.descarga.descarga_recurrente)
+
+    def test_cron_existe_apagado_diario(self):
+        cron = self.env.ref('conexion_incomel.ir_cron_descarga_recurrente')
+        self.assertFalse(cron.active)
+        self.assertEqual((cron.interval_number, cron.interval_type), (1, 'days'))
+        self.assertEqual(cron.model_id.model, 'conexion.incomel.descarga')
+
+    def test_cron_solo_procesa_recurrentes(self):
+        self.descarga.descarga_recurrente = True
+        otra = self.descarga.copy({'name': 'No recurrente'})
+        datos = [{'id': 1, 'name': 'Etiqueta CRON T11'}]
+        factory, _, _ = _proxies(search_read=datos)
+        with patch(PROXY, side_effect=factory):
+            self.env['conexion.incomel.descarga']._cron_descarga_recurrente()
+        self.assertEqual(self.descarga.state, 'cargado')
+        self.assertEqual(otra.state, 'borrador')
+        self.assertTrue(self.env['res.partner.category'].search(
+            [('name', '=', 'Etiqueta CRON T11')]))
+
+    def test_cron_un_fallo_no_detiene_a_los_demas(self):
+        mala = self.descarga.copy({'name': 'Mala', 'descarga_recurrente': True})
+        mala.conexion_id = self.env['conexion.incomel.conexion'].create({
+            'name': 'Mala', 'url': 'https://mala.example.com', 'db_name': 'db',
+            'username': 'u', 'api_key': 'k'})
+        self.descarga.descarga_recurrente = True
+        datos = [{'id': 1, 'name': 'Etiqueta CRON T11 b'}]
+        factory, common, obj = _proxies(search_read=datos)
+
+        def fabrica(url, **kw):
+            if 'mala.example.com' in url:
+                raise OSError('sin red')
+            return factory(url, **kw)
+        with patch(PROXY, side_effect=fabrica):
+            self.env['conexion.incomel.descarga']._cron_descarga_recurrente()
+        self.assertEqual(mala.state, 'fallida')
+        self.assertTrue(mala.resultado)
+        self.assertEqual(self.descarga.state, 'cargado')
+
+    def test_cron_falla_la_carga_deja_error_en_el_registro(self):
+        self.descarga.descarga_recurrente = True
+        factory, _, _ = _proxies(search_read=[{'id': 1, 'name': 'X'}])
+        with patch(PROXY, side_effect=factory), patch.object(
+                type(self.env['res.partner.category']), 'create',
+                side_effect=ValueError('boom')):
+            self.env['conexion.incomel.descarga']._cron_descarga_recurrente()
+        self.assertEqual(self.descarga.state, 'fallida')
+        self.assertIn('boom', self.descarga.resultado)

@@ -1,0 +1,102 @@
+from odoo import api, fields, models
+
+
+class CrmLeadLine(models.Model):
+    _name = 'crm.lead.line'
+    _description = 'Línea de venta de la oportunidad'
+    _order = 'lead_id, sequence, id'
+
+    lead_id = fields.Many2one('crm.lead', string='Oportunidad', required=True,
+                              ondelete='cascade', index=True)
+    sequence = fields.Integer(string='Secuencia', default=10)
+    company_id = fields.Many2one(related='lead_id.company_id', store=True, index=True)
+    currency_id = fields.Many2one(
+        'res.currency', string='Moneda', compute='_compute_currency_id', store=True)
+    product_id = fields.Many2one(
+        'product.product', string='Producto', required=True, check_company=True,
+        domain="[('sale_ok', '=', True)]", change_default=True, index='btree_not_null')
+    name = fields.Text(string='Descripción', compute='_compute_name', store=True,
+                       readonly=False, required=True, precompute=True)
+    product_uom_qty = fields.Float(string='Cantidad', default=1.0, required=True,
+                                   digits='Product Unit')
+    product_uom_id = fields.Many2one(
+        'uom.uom', string='Unidad de medida', compute='_compute_product_uom_id',
+        store=True, readonly=False, precompute=True)
+    price_unit = fields.Float(
+        string='Precio unitario', compute='_compute_price_unit', store=True,
+        readonly=False, precompute=True, digits='Product Price')
+    discount = fields.Float(string='Descuento (%)', default=0.0, digits='Discount')
+    tax_ids = fields.Many2many(
+        'account.tax', string='Impuestos', compute='_compute_tax_ids', store=True,
+        readonly=False, precompute=True, check_company=True,
+        context={'active_test': False},
+        domain="[('type_tax_use', '=', 'sale')]")
+    price_subtotal = fields.Monetary(
+        string='Subtotal', compute='_compute_amount', store=True)
+    price_total = fields.Monetary(
+        string='Total con impuestos', compute='_compute_amount', store=True)
+
+    @api.depends('lead_id.currency_id', 'lead_id.company_id.currency_id')
+    def _compute_currency_id(self):
+        for line in self:
+            line.currency_id = (line.lead_id.currency_id
+                                or line.lead_id.company_id.currency_id
+                                or self.env.company.currency_id)
+
+    @api.depends('product_id')
+    def _compute_name(self):
+        for line in self:
+            if line.product_id:
+                line.name = line.product_id.get_product_multiline_description_sale()
+
+    @api.depends('product_id')
+    def _compute_product_uom_id(self):
+        for line in self:
+            if line.product_id and (
+                    not line.product_uom_id
+                    or line.product_id.uom_id.id != line.product_uom_id.id):
+                line.product_uom_id = line.product_id.uom_id
+
+    @api.depends('product_id', 'product_uom_id', 'product_uom_qty',
+                 'lead_id.pricelist_id', 'lead_id.currency_id')
+    def _compute_price_unit(self):
+        for line in self:
+            if not line.product_id:
+                line.price_unit = 0.0
+                continue
+            pricelist = line.lead_id.pricelist_id
+            if pricelist:
+                line.price_unit = pricelist._get_product_price(
+                    line.product_id,
+                    quantity=line.product_uom_qty or 1.0,
+                    uom=line.product_uom_id,
+                    date=fields.Date.context_today(line),
+                    currency=line.currency_id,
+                )
+            else:
+                line.price_unit = line.product_id.lst_price
+
+    @api.depends('product_id', 'company_id')
+    def _compute_tax_ids(self):
+        for line in self:
+            company = line.company_id or self.env.company
+            taxes = line.product_id.taxes_id.filtered(
+                lambda t: t.company_id == company) if line.product_id else self.env['account.tax']
+            line.tax_ids = taxes
+
+    @api.depends('product_uom_qty', 'discount', 'price_unit', 'tax_ids', 'currency_id',
+                 'product_id', 'lead_id.partner_id')
+    def _compute_amount(self):
+        for line in self:
+            price = line.price_unit * (1 - (line.discount or 0.0) / 100.0)
+            currency = line.currency_id or self.env.company.currency_id
+            if line.tax_ids:
+                res = line.tax_ids.compute_all(
+                    price, currency, line.product_uom_qty, product=line.product_id,
+                    partner=line.lead_id.partner_id)
+                line.price_subtotal = res['total_excluded']
+                line.price_total = res['total_included']
+            else:
+                subtotal = currency.round(price * line.product_uom_qty)
+                line.price_subtotal = subtotal
+                line.price_total = subtotal

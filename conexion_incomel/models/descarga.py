@@ -19,12 +19,15 @@ class DescargaIncomel(models.Model):
     _name = 'conexion.incomel.descarga'
     _description = 'Descarga de información'
     _order = 'id desc'
+    _rec_name = 'name'
 
-    name = fields.Char(string='Nombre', compute='_compute_name', store=True)
+    name = fields.Char(string='Nombre', required=True)
     conexion_id = fields.Many2one(
         'conexion.incomel.conexion', string='Conexión', required=True, ondelete='restrict')
     model_id = fields.Many2one('ir.model', string='Modelo', ondelete='cascade')
-    model_name = fields.Char(related='model_id.model', string='Nombre técnico del modelo')
+    # Nombre técnico del modelo elegido: el widget de dominio lo usa para mostrar sus campos.
+    model_name = fields.Char(related='model_id.model', string='Nombre técnico del modelo',
+                             readonly=True)
     domain = fields.Char(string='Dominio', default='[]')
     state = fields.Selection(
         [('borrador', 'Borrador'), ('fallida', 'Conexión Fallida'),
@@ -33,11 +36,15 @@ class DescargaIncomel(models.Model):
     fecha_descarga = fields.Datetime(string='Fecha de descarga', copy=False)
     # Desviación: el requerimiento indica Char; un JSON grande no cabe de forma útil en Char.
     resultado = fields.Text(string='Resultado', copy=False)
+    descarga_recurrente = fields.Boolean(
+        string='¿Descarga recurrente?', default=False,
+        help='Si está marcada, la acción programada «Descarga recurrente» descarga y carga '
+             'la información de este registro cada vez que se ejecuta.')
 
-    @api.depends('conexion_id', 'model_id')
-    def _compute_name(self):
-        for rec in self:
-            rec.name = '%s - %s' % (rec.model_id.model or '', rec.conexion_id.name or '')
+    @api.onchange('model_id')
+    def _onchange_model_id(self):
+        # El dominio anterior pertenece a otro modelo: se reinicia.
+        self.domain = '[]'
 
     # ------------------------------------------------------------------ descarga
     def _dominio_lista(self):
@@ -51,10 +58,9 @@ class DescargaIncomel(models.Model):
             raise UserError('El dominio no es válido.')
         return list(dom)
 
-    def action_descargar(self):
+    def _descargar(self):
+        """Descarga los datos del remoto y actualiza estado/resultado. Devuelve True si salió bien."""
         self.ensure_one()
-        if self.state not in ('borrador', 'fallida'):
-            raise UserError('Solo se puede descargar en estado Borrador o Conexión Fallida.')
         if not self.model_id:
             raise UserError('Seleccione el modelo a descargar.')
         dom = self._dominio_lista()
@@ -65,9 +71,17 @@ class DescargaIncomel(models.Model):
                 'state': 'obtenido',
                 'fecha_descarga': fields.Datetime.now(),
             })
+            return True
         except Exception as exc:  # noqa: BLE001
             _logger.info('Descarga INCOMEL %s fallida: %s', self.id, type(exc).__name__)
             self.write({'resultado': mensaje_error(exc), 'state': 'fallida'})
+            return False
+
+    def action_descargar(self):
+        self.ensure_one()
+        if self.state not in ('borrador', 'fallida'):
+            raise UserError('Solo se puede descargar en estado Borrador o Conexión Fallida.')
+        self._descargar()
         return True
 
     # --------------------------------------------------------------------- carga
@@ -101,10 +115,12 @@ class DescargaIncomel(models.Model):
             vals[nombre] = valor
         return vals
 
-    def action_cargar(self):
+    def _cargar(self):
+        """Crea los registros locales a partir de «resultado». Devuelve (cantidad, avisos).
+
+        Todo o nada: si un registro falla se revierte la carga completa.
+        """
         self.ensure_one()
-        if self.state != 'obtenido':
-            raise UserError('Solo se puede cargar cuando el estado es Datos obtenidos.')
         try:
             registros = json.loads(self.resultado or '[]')
         except ValueError as exc:
@@ -115,7 +131,6 @@ class DescargaIncomel(models.Model):
             raise UserError('El modelo %s no existe en este sistema.' % self.model_id.model)
         modelo = self.env[self.model_id.model]
         avisos = set()
-        # Todo o nada: si un registro falla se revierte la carga completa.
         try:
             with self.env.cr.savepoint():
                 for registro in registros:
@@ -123,7 +138,14 @@ class DescargaIncomel(models.Model):
         except Exception as exc:  # noqa: BLE001
             raise UserError('No se pudo cargar la información; no se creó ningún registro. %s' % exc)
         self.state = 'cargado'
-        mensaje = 'Se crearon %s registros.' % len(registros)
+        return len(registros), avisos
+
+    def action_cargar(self):
+        self.ensure_one()
+        if self.state != 'obtenido':
+            raise UserError('Solo se puede cargar cuando el estado es Datos obtenidos.')
+        cantidad, avisos = self._cargar()
+        mensaje = 'Se crearon %s registros.' % cantidad
         if avisos:
             mensaje += ' Campos sin relacionar: %s.' % '; '.join(sorted(avisos))
         _logger.info('Carga INCOMEL %s: %s', self.id, mensaje)
@@ -138,3 +160,35 @@ class DescargaIncomel(models.Model):
                 'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
             },
         }
+
+    # ---------------------------------------------------------------------- cron
+    def _procesar_recurrente(self):
+        """Descarga y carga este registro. Lanza excepción si algo falla."""
+        self.ensure_one()
+        if not self._descargar():
+            # _descargar ya dejó el error en resultado/estado
+            return False
+        self._cargar()
+        return True
+
+    @api.model
+    def _cron_descarga_recurrente(self):
+        """Acción programada: descarga y carga cada registro marcado como recurrente.
+
+        Cada registro va en su propio savepoint: un fallo no detiene a los demás y
+        el error queda en su campo Resultado y su estado.
+        """
+        registros = self.search([('descarga_recurrente', '=', True)])
+        ok = 0
+        for rec in registros:
+            try:
+                with self.env.cr.savepoint():
+                    if rec._procesar_recurrente():
+                        ok += 1
+            except Exception as exc:  # noqa: BLE001
+                _logger.info('Descarga recurrente INCOMEL %s fallida: %s',
+                             rec.id, type(exc).__name__)
+                rec.write({'resultado': mensaje_error(exc), 'state': 'fallida'})
+        _logger.info('Descarga recurrente INCOMEL: %s de %s registros procesados.',
+                     ok, len(registros))
+        return True

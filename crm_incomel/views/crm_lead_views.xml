@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_lead_view_form_incomel" model="ir.ui.view">
+        <field name="name">crm.lead.form.incomel</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <!-- Botón «Confirmar venta» -->
+            <xpath expr="//header" position="inside">
+                <field name="conexion_incomel_activa" invisible="1"/>
+                <field name="remote_order_id" invisible="1"/>
+                <button name="action_confirmar_venta_incomel" type="object" string="Confirmar venta"
+                        class="btn-primary"
+                        invisible="not conexion_incomel_activa or remote_order_id or type == 'lead' or not active"
+                        confirm="Se creará una orden de venta en el Odoo de Incomel con las líneas de esta oportunidad. ¿Continuar?"/>
+            </xpath>
+            <!-- Lista de precios y moneda en la parte superior -->
+            <xpath expr="//div[hasclass('oe_title')]" position="after">
+                <group name="incomel_precios">
+                    <group>
+                        <field name="pricelist_id" options="{'no_create': True}"
+                               readonly="remote_order_id"/>
+                    </group>
+                    <group>
+                        <field name="currency_id"/>
+                        <field name="remote_order_name" invisible="not remote_order_id"/>
+                    </group>
+                </group>
+            </xpath>
+            <!-- Pestaña «Líneas de la venta» -->
+            <xpath expr="//notebook" position="inside">
+                <page string="Líneas de la venta" name="lineas_venta" invisible="type == 'lead'">
+                    <field name="line_ids" readonly="remote_order_id">
+                        <list string="Líneas de la venta" editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="company_id" column_invisible="True"/>
+                            <field name="currency_id" column_invisible="True"/>
+                            <field name="product_id" options="{'no_create': True}"/>
+                            <field name="name" widget="text" optional="show"/>
+                            <field name="product_uom_qty"/>
+                            <field name="product_uom_id" groups="uom.group_uom" options="{'no_open': True}"/>
+                            <field name="price_unit"/>
+                            <field name="discount" string="Desc. %" optional="show"/>
+                            <field name="tax_ids" widget="many2many_tags" options="{'no_create': True}"
+                                   optional="show"/>
+                            <field name="price_subtotal" string="Subtotal"/>
+                            <field name="price_total" column_invisible="True"/>
+                        </list>
+                    </field>
+                    <group class="oe_subtotal_footer" name="totales_lineas">
+                        <field name="amount_untaxed_lines" widget="monetary"
+                               options="{'currency_field': 'currency_id'}"/>
+                        <field name="amount_total_lines" class="oe_subtotal_footer_separator"
+                               widget="monetary" options="{'currency_field': 'currency_id'}"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

@@ -1,6 +1,6 @@
 import logging
 
-from odoo import api, fields, models
+from odoo import fields, models
 
 from .xmlrpc_client import ConexionRemota, mensaje_error
 
@@ -11,8 +11,9 @@ class ConexionIncomel(models.Model):
     _name = 'conexion.incomel.conexion'
     _description = 'Conexiones'
     _order = 'name'
+    _rec_name = 'name'
 
-    name = fields.Char(string='Nombre', compute='_compute_name', store=True)
+    name = fields.Char(string='Nombre', required=True)
     url = fields.Char(string='URL', required=True)
     db_name = fields.Char(string='DB Name', required=True)
     username = fields.Char(string='Username', required=True)
@@ -22,11 +23,6 @@ class ConexionIncomel(models.Model):
     state = fields.Selection(
         [('exitoso', 'Exitoso'), ('fallido', 'Fallido'), ('borrador', 'Borrador')],
         string='Estado conexión', default='borrador', required=True, copy=False)
-
-    @api.depends('url', 'db_name')
-    def _compute_name(self):
-        for rec in self:
-            rec.name = '%s - %s' % (rec.url or '', rec.db_name or '')
 
     def _cliente_remoto(self):
         self.ensure_one()
