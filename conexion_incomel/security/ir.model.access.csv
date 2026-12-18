@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_conexion_incomel_conexion_admin,conexion.incomel.conexion admin,model_conexion_incomel_conexion,group_administrador_conexiones,1,1,1,1
+access_conexion_incomel_descarga_admin,conexion.incomel.descarga admin,model_conexion_incomel_descarga,group_administrador_conexiones,1,1,1,1

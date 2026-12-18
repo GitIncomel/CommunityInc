@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                       List View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_message_view_list" model="ir.ui.view">
+        <field name="name">wa.message.list</field>
+        <field name="model">wa.message</field>
+        <field name="arch" type="xml">
+            <list string="WhatsApp Messages"
+                  decoration-success="status in ('delivered', 'read')"
+                  decoration-danger="status == 'failed'"
+                  decoration-info="status == 'sent'"
+                  decoration-muted="status == 'queued'">
+                <field name="wamid" optional="hide"/>
+                <field name="direction"
+                       widget="badge"
+                       decoration-info="direction == 'outbound'"
+                       decoration-success="direction == 'inbound'"/>
+                <field name="phone"/>
+                <field name="partner_id" optional="show"/>
+                <field name="message_type"/>
+                <field name="body" widget="text"/>
+                <field name="status"
+                       widget="badge"
+                       decoration-success="status in ('delivered', 'read', 'received')"
+                       decoration-danger="status == 'failed'"
+                       decoration-info="status == 'sent'"
+                       decoration-muted="status == 'queued'"/>
+                <field name="create_date" string="Date"/>
+                <field name="company_id" groups="base.group_multi_company" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       Form View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_message_view_form" model="ir.ui.view">
+        <field name="name">wa.message.form</field>
+        <field name="model">wa.message</field>
+        <field name="arch" type="xml">
+            <form string="WhatsApp Message" edit="0" create="0">
+                <field name="status" widget="statusbar" statusbar_visible="sent,delivered,read,received"/>
+                <sheet>
+                    <widget name="web_ribbon" title="Received" bg_color="text-bg-success" invisible="status != 'received'"/>
+                    <widget name="web_ribbon" title="Sent" bg_color="text-bg-info" invisible="status not in ('sent', 'delivered', 'read')"/>
+                    <widget name="web_ribbon" title="Failed" bg_color="text-bg-danger" invisible="status != 'failed'"/>
+                    
+                    <group>
+                        <group string="Message Details">
+                            <field name="wamid"/>
+                            <field name="direction"/>
+                            <field name="message_type"/>
+                        </group>
+                        <group string="Participants">
+                            <field name="phone"/>
+                            <field name="partner_id" invisible="not partner_id"/>
+                            <field name="contact_id" invisible="not contact_id"/>
+                            <field name="account_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Content">
+                            <field name="body"/>
+                            <field name="attachment_ids" widget="many2many_binary" invisible="not attachment_ids"/>
+                        </group>
+                        <group string="Related">
+                            <field name="template_id" invisible="not template_id"/>
+                            <field name="campaign_id" invisible="not campaign_id"/>
+                            <field name="channel_id" invisible="not channel_id"/>
+                            <field name="res_model_id" invisible="not res_model_id"/>
+                            <field name="res_id" invisible="not res_id"/>
+                            <field name="reply_to_wamid" invisible="not reply_to_wamid"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Timestamps">
+                            <field name="sent_at" invisible="not sent_at"/>
+                            <field name="delivered_at" invisible="not delivered_at"/>
+                            <field name="read_at" invisible="not read_at"/>
+                            <field name="create_date" string="Created"/>
+                        </group>
+                        <group string="Billing">
+                            <field name="conversation_id" invisible="not conversation_id"/>
+                            <field name="conversation_category" invisible="not conversation_category"/>
+                            <field name="company_id"
+                                   groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group string="Error Details"
+                           invisible="status != 'failed'">
+                        <field name="error_code"/>
+                        <field name="error_message"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       Search View                                  -->
+    <!-- ================================================================== -->
+    <record id="wa_message_view_search" model="ir.ui.view">
+        <field name="name">wa.message.search</field>
+        <field name="model">wa.message</field>
+        <field name="arch" type="xml">
+            <search string="Search Messages">
+                <field name="phone"/>
+                <field name="wamid"/>
+                <field name="partner_id"/>
+                <field name="body"/>
+                <separator/>
+                <filter name="filter_inbound"
+                        string="Inbound"
+                        domain="[('direction', '=', 'inbound')]"/>
+                <filter name="filter_outbound"
+                        string="Outbound"
+                        domain="[('direction', '=', 'outbound')]"/>
+                <separator/>
+                <filter name="filter_sent"
+                        string="Sent"
+                        domain="[('status', '=', 'sent')]"/>
+                <filter name="filter_delivered"
+                        string="Delivered"
+                        domain="[('status', '=', 'delivered')]"/>
+                <filter name="filter_read"
+                        string="Read"
+                        domain="[('status', '=', 'read')]"/>
+                <filter name="filter_failed"
+                        string="Failed"
+                        domain="[('status', '=', 'failed')]"/>
+                <filter name="filter_received"
+                        string="Received"
+                        domain="[('status', '=', 'received')]"/>
+                <separator/>
+                <group>
+                    <filter name="groupby_direction"
+                            string="Direction"
+                            context="{'group_by': 'direction'}"/>
+                    <filter name="groupby_status"
+                            string="Status"
+                            context="{'group_by': 'status'}"/>
+                    <filter name="groupby_message_type"
+                            string="Message Type"
+                            context="{'group_by': 'message_type'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+</odoo>

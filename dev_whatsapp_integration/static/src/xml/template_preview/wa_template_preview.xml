@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dev_whatsapp_integration.WaTemplatePreview">
+        <div class="wa-preview-widget">
+            <!-- Status label -->
+            <div class="wa-preview-label" t-if="state.templateState">
+                <span t-att-class="'badge wa-st-' + state.templateState">
+                    <t t-esc="state.templateState"/>
+                </span>
+            </div>
+            <div class="wa-phone-frame">
+                <!-- Phone header bar -->
+                <div class="wa-phone-topbar">
+                    <i class="fa fa-arrow-left wa-topbar-back"/>
+                    <div class="wa-topbar-avatar">
+                        <t t-if="state.accountHasImage">
+                            <img t-attf-src="/web/image?model=wa.account&amp;field=image_1920&amp;id={{state.accountId}}" alt="Avatar"/>
+                        </t>
+                        <t t-else="">
+                            <i class="fa fa-whatsapp"/>
+                        </t>
+                    </div>
+                    <span class="wa-topbar-name"><t t-esc="state.accountName"/></span>
+                    <div class="wa-topbar-actions">
+                        <i class="fa fa-video-camera"/>
+                        <i class="fa fa-phone"/>
+                        <i class="fa fa-ellipsis-v"/>
+                    </div>
+                </div>
+
+                <!-- Chat area -->
+                <div class="wa-chat-area">
+                    <!-- Empty state -->
+                    <div t-if="!state.hasContent" class="wa-empty-hint">
+                        Fill in the template fields to see a live preview
+                    </div>
+
+                    <t t-if="state.hasContent">
+                        <!-- ==================== STANDARD / LTO ==================== -->
+                        <t t-if="isStandard or isLTO">
+                            <div class="wa-msg-bubble wa-msg-out">
+                                <!-- LTO timer banner -->
+                                <div t-if="isLTO and state.ltoHasExpiration" class="wa-lto-banner">
+                                    <i class="fa fa-clock-o me-1"/>
+                                    <span>Offer expires soon</span>
+                                </div>
+                                <!-- Header: text -->
+                                <div t-if="state.headerType === 'text' and state.headerText" class="wa-msg-header-text">
+                                    <t t-esc="state.headerText"/>
+                                </div>
+                                <!-- Header: media -->
+                                <div t-if="isMediaHeader" class="wa-msg-media" t-att-data-media="state.headerType">
+                                    <i t-att-class="'fa ' + mediaIconClass"/>
+                                    <span class="wa-msg-media-label"><t t-esc="mediaTypeLabel"/></span>
+                                    <span t-if="state.headerAttachmentName" class="wa-msg-media-file">
+                                        <t t-esc="state.headerAttachmentName"/>
+                                    </span>
+                                </div>
+                                <!-- LTO text -->
+                                <div t-if="isLTO and state.ltoText" class="wa-lto-text">
+                                    <t t-esc="state.ltoText"/>
+                                </div>
+                                <!-- Body -->
+                                <div t-if="state.body" class="wa-msg-body">
+                                    <t t-out="state.renderedBody"/>
+                                </div>
+                                <!-- Footer -->
+                                <div t-if="state.footer" class="wa-msg-footer">
+                                    <t t-esc="state.footer"/>
+                                </div>
+                                <!-- Time + checks -->
+                                <div class="wa-msg-meta">
+                                    <span class="wa-msg-time"><t t-esc="currentTime"/></span>
+                                    <div class="wa-msg-ticks">
+                                        <i class="fa fa-check wa-msg-check"/>
+                                        <i class="fa fa-check wa-msg-check"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Buttons below bubble -->
+                            <t t-if="state.buttons.length">
+                                <div class="wa-msg-buttons">
+                                    <t t-foreach="state.buttons" t-as="btn" t-key="btn.index">
+                                        <div class="wa-msg-btn">
+                                            <i t-att-class="'fa ' + getButtonIcon(btn.type)"/>
+                                            <span><t t-esc="btn.text || 'Button'"/></span>
+                                        </div>
+                                    </t>
+                                </div>
+                            </t>
+                        </t>
+
+                        <!-- ==================== AUTHENTICATION ==================== -->
+                        <t t-if="isAuthentication">
+                            <div class="wa-msg-bubble wa-msg-out">
+                                <div class="wa-msg-body">
+                                    <t t-if="state.body">
+                                        <t t-out="state.renderedBody"/>
+                                    </t>
+                                    <t t-else="">
+                                        <span class="wa-auth-code">*123456*</span> is your verification code.
+                                        <t t-if="state.authSecurityText">
+                                            <br/><br/>
+                                            <span class="wa-auth-security">For your security, do not share this code.</span>
+                                        </t>
+                                    </t>
+                                </div>
+                                <div t-if="state.authCodeExpiry" class="wa-msg-footer">
+                                    This code expires in <t t-esc="state.authCodeExpiry"/> minutes.
+                                </div>
+                                <div class="wa-msg-meta">
+                                    <span class="wa-msg-time"><t t-esc="currentTime"/></span>
+                                    <div class="wa-msg-ticks">
+                                        <i class="fa fa-check wa-msg-check"/>
+                                        <i class="fa fa-check wa-msg-check"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="wa-msg-buttons">
+                                <div class="wa-msg-btn">
+                                    <i class="fa fa-copy"/>
+                                    <span>Copy code</span>
+                                </div>
+                            </div>
+                        </t>
+
+                        <!-- ==================== CAROUSEL ==================== -->
+                        <t t-if="isCarousel">
+                            <!-- Main bubble with body -->
+                            <div class="wa-msg-bubble wa-msg-out" t-if="state.body">
+                                <div class="wa-msg-body">
+                                    <t t-out="state.renderedBody"/>
+                                </div>
+                                <div class="wa-msg-meta">
+                                    <span class="wa-msg-time"><t t-esc="currentTime"/></span>
+                                    <div class="wa-msg-ticks">
+                                        <i class="fa fa-check wa-msg-check"/>
+                                        <i class="fa fa-check wa-msg-check"/>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Carousel cards -->
+                            <div t-if="state.carouselCards.length" class="wa-carousel-strip">
+                                <t t-foreach="state.carouselCards" t-as="card" t-key="card.index">
+                                    <div class="wa-carousel-card">
+                                        <div class="wa-carousel-card-media">
+                                            <i class="fa fa-image"/>
+                                            <span>Card <t t-esc="card.index + 1"/></span>
+                                        </div>
+                                        <div t-if="card.body" class="wa-carousel-card-body">
+                                            <t t-out="card.renderedBody"/>
+                                        </div>
+                                        <!-- Carousel Card Buttons -->
+                                        <div t-if="card.buttons &amp;&amp; card.buttons.length" class="wa-carousel-card-buttons">
+                                            <t t-foreach="card.buttons" t-as="btn" t-key="btn.index">
+                                                <div class="wa-carousel-btn">
+                                                    <i t-att-class="'fa ' + getButtonIcon(btn.type)"/>
+                                                    <span><t t-esc="btn.text || 'Button'"/></span>
+                                                </div>
+                                            </t>
+                                        </div>
+                                    </div>
+                                </t>
+                            </div>
+                            <div t-if="!state.carouselCards.length and !state.body" class="wa-empty-hint">
+                                Add body text and carousel cards to preview
+                            </div>
+                        </t>
+                    </t>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_conexion_incomel_descarga_list" model="ir.ui.view">
+        <field name="name">conexion.incomel.descarga.list</field>
+        <field name="model">conexion.incomel.descarga</field>
+        <field name="arch" type="xml">
+            <list string="Descarga de información">
+                <field name="conexion_id"/>
+                <field name="model_id"/>
+                <field name="fecha_descarga"/>
+                <field name="state" widget="badge"
+                       decoration-success="state in ('obtenido', 'cargado')"
+                       decoration-danger="state == 'fallida'"
+                       decoration-info="state == 'borrador'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_conexion_incomel_descarga_form" model="ir.ui.view">
+        <field name="name">conexion.incomel.descarga.form</field>
+        <field name="model">conexion.incomel.descarga</field>
+        <field name="arch" type="xml">
+            <form string="Descarga de información">
+                <header>
+                    <button name="action_descargar" type="object" string="Descargar información"
+                            class="btn-primary"
+                            invisible="state not in ('borrador', 'fallida')"/>
+                    <button name="action_cargar" type="object" string="Cargar información"
+                            class="btn-primary"
+                            invisible="state != 'obtenido'"
+                            confirm="Se crearán registros en este sistema con los datos descargados. ¿Continuar?"/>
+                    <field name="state" widget="statusbar" statusbar_visible="borrador,obtenido,cargado"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="conexion_id" readonly="state in ('obtenido', 'cargado')"/>
+                            <field name="model_id" options="{'no_create': True}"
+                                   readonly="state in ('obtenido', 'cargado')"/>
+                            <field name="model_name" invisible="1"/>
+                            <field name="fecha_descarga"/>
+                        </group>
+                        <group>
+                            <field name="domain" widget="domain"
+                                   options="{'model': 'model_name'}"
+                                   readonly="state in ('obtenido', 'cargado')"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="resultado" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_conexion_incomel_descarga" model="ir.actions.act_window">
+        <field name="name">Descarga de información</field>
+        <field name="res_model">conexion.incomel.descarga</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

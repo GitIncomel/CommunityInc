@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--              Inherit res.partner Form View                         -->
+    <!-- ================================================================== -->
+    <record id="res_partner_view_form_inherit_whatsapp" model="ir.ui.view">
+        <field name="name">res.partner.form.inherit.whatsapp</field>
+        <field name="model">res.partner</field>
+        <field name="inherit_id" ref="base.view_partner_form"/>
+        <field name="arch" type="xml">
+            
+            <!-- Smart button -->
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_open_wa_chat" type="object" class="oe_stat_button" icon="fa-whatsapp" invisible="not whatsapp_number">
+                    <div class="o_stat_info"><span class="o_stat_text">View chat</span></div>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

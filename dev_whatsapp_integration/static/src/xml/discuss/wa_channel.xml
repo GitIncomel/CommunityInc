@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!--
+        WhatsApp Sidebar Section for Discuss
+        Extends the DiscussSidebar to show WhatsApp channels in their own category.
+    -->
+    <t t-name="dev_whatsapp_integration.DiscussSidebarWhatsApp" t-inherit="mail.DiscussSidebar" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o-mail-DiscussSidebar')]" position="inside">
+            <div class="wa-sidebar-section" t-if="whatsappChannels and whatsappChannels.length">
+                <!-- Section header -->
+                <div class="wa-sidebar-header" t-on-click="toggleWhatsAppSection">
+                    <span class="wa-sidebar-caret">
+                        <i t-att-class="waState.isWhatsAppOpen ? 'fa fa-caret-down' : 'fa fa-caret-right'"/>
+                    </span>
+                    <span class="wa-sidebar-icon">
+                        <i class="fa fa-whatsapp"/>
+                    </span>
+                    <span class="wa-sidebar-title">WhatsApp</span>
+                    <span t-if="whatsappUnreadCount" class="badge rounded-pill bg-success wa-sidebar-badge">
+                        <t t-esc="whatsappUnreadCount"/>
+                    </span>
+                </div>
+                <!-- Channel list -->
+                <div t-if="waState.isWhatsAppOpen" class="wa-sidebar-channels">
+                    <t t-foreach="whatsappChannels" t-as="channel" t-key="channel.id">
+                        <div class="wa-sidebar-channel"
+                             t-att-class="{'wa-sidebar-channel-active': channel.id === store?.discuss?.thread?.id}"
+                             t-on-click="() => this.onClickWhatsAppChannel(channel)">
+                            <div class="wa-sidebar-channel-avatar">
+                                <img t-if="channel.avatarUrl"
+                                     t-att-src="channel.avatarUrl"
+                                     class="rounded-circle"
+                                     width="28" height="28"
+                                     alt="Avatar"/>
+                                <span t-else="" class="wa-sidebar-channel-avatar-placeholder">
+                                    <t t-esc="(channel.displayName || channel.name || 'W')[0].toUpperCase()"/>
+                                </span>
+                            </div>
+                            <div class="wa-sidebar-channel-info">
+                                <div class="wa-sidebar-channel-name text-truncate">
+                                    <t t-esc="channel.displayName || channel.name"/>
+                                </div>
+                                <div class="wa-sidebar-channel-preview text-truncate text-muted" t-if="channel.lastMessage">
+                                    <t t-esc="channel.lastMessage.body ? channel.lastMessage.body.substring(0, 50) : ''"/>
+                                </div>
+                            </div>
+                            <div class="wa-sidebar-channel-meta">
+                                <span t-att-class="channel.wa_window_open ? 'wa-status-dot wa-status-open' : 'wa-status-dot wa-status-closed'"
+                                      class="me-1"
+                                      t-att-title="channel.wa_window_open ? getWindowExpiry(channel) : '24h window closed'"/>
+                                <span t-if="channel.message_unread_counter" class="badge rounded-pill bg-success wa-unread-badge">
+                                    <t t-esc="channel.message_unread_counter"/>
+                                </span>
+                            </div>
+                        </div>
+                    </t>
+                </div>
+            </div>
+        </xpath>
+    </t>
+
+</templates>

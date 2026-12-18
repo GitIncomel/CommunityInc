@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_conexion_incomel_root" name="Conexión INCOMEL"
+             
+              groups="conexion_incomel.group_administrador_conexiones" sequence="90"/>
+    <menuitem id="menu_conexion_incomel_descarga" name="Descarga de información"
+              parent="menu_conexion_incomel_root" action="action_conexion_incomel_descarga" sequence="10"/>
+    <menuitem id="menu_conexion_incomel_conexion" name="Conexiones"
+              parent="menu_conexion_incomel_root" action="action_conexion_incomel_conexion" sequence="20"/>
+</odoo>

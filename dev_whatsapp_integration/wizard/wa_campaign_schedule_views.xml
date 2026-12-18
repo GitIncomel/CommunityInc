@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="wa_campaign_schedule_view_form" model="ir.ui.view">
+        <field name="name">wa.campaign.schedule.form</field>
+        <field name="model">wa.campaign.schedule</field>
+        <field name="arch" type="xml">
+            <form string="Schedule WhatsApp Campaign">
+                <group>
+                    <field name="scheduled_date"/>
+                    <field name="campaign_id" invisible="1"/>
+                    <field name="timezone"/>
+                </group>
+                <footer>
+                    <button name="action_schedule" string="Schedule" type="object" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="wa_campaign_schedule_action" model="ir.actions.act_window">
+        <field name="name">Schedule Campaign</field>
+        <field name="res_model">wa.campaign.schedule</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

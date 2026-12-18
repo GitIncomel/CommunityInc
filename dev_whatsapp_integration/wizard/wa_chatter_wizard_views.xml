@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="wa_chatter_wizard_view_form" model="ir.ui.view">
+        <field name="name">wa.chatter.wizard.form</field>
+        <field name="model">wa.chatter.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Send WhatsApp">
+                <!-- Hidden fields -->
+                <field name="res_model" invisible="1"/>
+                <field name="res_id" invisible="1"/>
+                <field name="res_model_id" invisible="1"/>
+                <field name="partner_id" invisible="1"/>
+                <field name="lto_has_expiration" invisible="1"/>
+                <field name="lto_expiration_time" invisible="1"/>
+                <field name="header_text" invisible="1"/>
+                <field name="body" invisible="1"/>
+                <field name="footer" invisible="1"/>
+                <field name="state" invisible="1"/>
+                <field name="header_attachment_ids" invisible="1"/>
+                <field name="button_ids" invisible="1">
+                    <list>
+                        <field name="type"/>
+                        <field name="text"/>
+                        <field name="url"/>
+                        <field name="phone_number"/>
+                        <!-- <field name="position"/> -->
+                        <field name="sequence"/>
+                    </list>
+                </field>
+                <field name="carousel_card_ids" invisible="1">
+                    <list>
+                        <field name="body"/>
+                        <field name="header_attachment_ids"/>
+                        <field name="sequence"/>
+                        <field name="button_ids">
+                            <list>
+                                <field name="type"/>
+                                <field name="text"/>
+                                <field name="url"/>
+                                <field name="phone_number"/>
+                                <!-- <field name="position"/> -->
+                                <field name="sequence"/>
+                            </list>
+                        </field>
+                        <field name="variable_ids">
+                            <list>
+                                <!-- <field name="position"/> -->
+                                <field name="sample_value"/>
+                            </list>
+                        </field>
+                    </list>
+                </field>
+                <field name="auth_otp_type" invisible="1"/>
+                <field name="auth_code_expiry_minutes" invisible="1"/>
+                <field name="auth_add_security_text" invisible="1"/>
+                <field name="lto_text" invisible="1"/>
+                <field name="location_name" invisible="1"/>
+                <field name="location_address" invisible="1"/>
+
+                <!-- Side-by-side layout: form fields left, preview right -->
+                <div class="wa-form-split-layout">
+                    <!-- Left: form fields -->
+                    <div class="wa-form-fields">
+                        <group>
+                            <field name="account_id"/>
+                            <field name="template_id"/>
+                            <field name="phone" readonly="1"/>
+                            <field name="template_type" invisible="1"/>
+                            <field name="header_type" invisible="1"/>
+                            <field name="report_id"
+                                   invisible="header_type != 'document'"
+                                   options="{'no_create': True}"
+                                   required="header_type == 'document'"/>
+                        </group>
+                        <group string="Template Variables"
+                               invisible="not variable_ids" colspan="12">
+                            <field name="variable_ids" nolabel="1" colspan="12">
+                                <list editable="bottom" create="0" delete="0">
+                                    <field name="component" readonly="1" force_save="1"/>
+                                    <field name="position" readonly="1" force_save="1"/>
+                                    <field name="sample_value" readonly="1" force_save="1"/>
+                                    <field name="value"/>
+                                </list>
+                                <form>
+                                    <field name="component" readonly="1"/>
+                                    <field name="position" readonly="1"/>
+                                    <field name="sample_value" readonly="1"/>
+                                    <field name="value"/>
+                                </form>
+                            </field>
+                        </group>
+                    </div>
+                    <!-- Right: live preview (same widget as template form) -->
+                    <div class="wa-form-preview">
+                        <widget name="wa_template_preview"/>
+                    </div>
+                </div>
+
+                <footer>
+                    <button name="action_send"
+                            string="Send"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-whatsapp"/>
+                    <button string="Cancel"
+                            class="btn-secondary"
+                            special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+</odoo>

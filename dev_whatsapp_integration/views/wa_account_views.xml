@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                       Form View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_account_view_form" model="ir.ui.view">
+        <field name="name">wa.account.form</field>
+        <field name="model">wa.account</field>
+        <field name="arch" type="xml">
+            <form string="WhatsApp Account">
+                <header>
+                    <button name="action_test_connection"
+                        string="Test Connection"
+                        type="object"
+                        class="oe_highlight"
+                        icon="fa-plug"
+                        invisible="state == 'connected'" />
+                    <button name="action_import_templates"
+                        string="Import Templates"
+                        type="object"
+                        icon="fa-download"
+                        invisible="state != 'connected'" />
+                    <button name="action_regenerate_verify_token"
+                        string="Get Webhook URL"
+                        type="object"
+                        icon="fa-refresh" />
+                
+                    <field name="state"
+                        widget="statusbar"
+                        statusbar_visible="draft,connected" />
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Connected" invisible="state != 'connected'"/>
+                    <field name="image_1920" widget="image" class="oe_avatar" />
+                    <div class="oe_title">
+                        <label for="name" />
+                        <h1>
+                            <field name="name" placeholder="e.g. My WhatsApp Business" />
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Credentials" name="credentials">
+                            <field name="access_token" password="True" />
+                            <field name="app_id" />
+                            <field name="app_secret" password="True" />
+                            <field name="token_type" readonly="1"
+                                widget="badge"
+                                decoration-success="token_type == 'long_lived'"
+                                decoration-warning="token_type == 'short_lived'"
+                                decoration-info="token_type == 'unknown'" />
+                            <field name="token_expires_at" readonly="1" invisible="1"/>
+                            <field name="token_last_refreshed" readonly="1" invisible="1"/>
+                            <field name="waba_id" />
+                            <field name="phone_number_id" />
+                            <field name="graph_api_version" />
+                        </group>
+                        <group string="Webhook" name="webhook">
+                            <field name="webhook_url" widget="CopyClipboardChar" readonly="1"/>
+                            <field name="webhook_verify_token" widget="CopyClipboardChar" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Discuss" name="discuss">
+                            <field name="bot_user_id" />
+                            <field name="member_ids" widget="many2many_tags" />
+                        </group>
+                        <group string="Status" name="status">
+                            <field name="phone_display" />
+                            <field name="business_name" />
+                            <label for="is_official_business_account"/>
+                            <div class="d-flex align-items-center">
+                                <field name="is_official_business_account" invisible="1"/>
+                                <span invisible="not is_official_business_account" class="text-success fw-bold">
+                                    <i class="fa fa-check-circle me-1"/> Verified Official Account (Green Tick)
+                                </span>
+                                <span invisible="is_official_business_account" class="text-muted">
+                                    <i class="fa fa-info-circle me-1"/> Not Verified
+                                </span>
+                            </div>
+                            <field name="phone_number_status" />
+                            <field name="name_status" />
+                            <field name="quality_rating" widget="badge"
+                                decoration-success="quality_rating == 'green'"
+                                decoration-warning="quality_rating == 'yellow'"
+                                decoration-danger="quality_rating == 'red'" />
+                            <field name="messaging_tier" />
+                            <field name="company_id"
+                                groups="base.group_multi_company" />
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Profile &amp; Details" name="profile_details">
+                            <group>
+                                <group string="Account Profile" name="account_profile">
+                                    <field name="about" />
+                                    <field name="email" />
+                                    <field name="websites" />
+                                    <field name="description" />
+                                </group>
+                                <group string="WABA Info" name="waba_info">
+                                    <field name="waba_name" />
+                                    <field name="waba_currency" />
+                                    
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                    <group string="Error Details"
+                        invisible="not connection_error">
+                        <field name="connection_error" nolabel="1" colspan="2" />
+                    </group>
+                </sheet>
+                <chatter />
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       List View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_account_view_list" model="ir.ui.view">
+        <field name="name">wa.account.list</field>
+        <field name="model">wa.account</field>
+        <field name="arch" type="xml">
+            <list string="WhatsApp Accounts">
+                <field name="name" />
+                <field name="phone_display" />
+                <field name="state"
+                    widget="badge"
+                    decoration-success="state == 'connected'"
+                    decoration-danger="state == 'error'"
+                    decoration-info="state == 'draft'" />
+                <field name="quality_rating" widget="badge"
+                    decoration-success="quality_rating == 'green'"
+                    decoration-warning="quality_rating == 'yellow'"
+                    decoration-danger="quality_rating == 'red'" />
+                <field name="company_id"
+                    groups="base.group_multi_company" />
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       Search View                                  -->
+    <!-- ================================================================== -->
+    <record id="wa_account_view_search" model="ir.ui.view">
+        <field name="name">wa.account.search</field>
+        <field name="model">wa.account</field>
+        <field name="arch" type="xml">
+            <search string="Search WhatsApp Accounts">
+                <field name="name" />
+                <field name="phone_display" />
+                <filter name="filter_connected"
+                    string="Connected"
+                    domain="[('state', '=', 'connected')]" />
+                <filter name="filter_error"
+                    string="Error"
+                    domain="[('state', '=', 'error')]" />
+                <separator />
+                <filter name="filter_active"
+                    string="Archived"
+                    domain="[('active', '=', False)]" />
+            </search>
+        </field>
+    </record>
+
+</odoo>

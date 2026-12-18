@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                   Wizard Form View                                 -->
+    <!-- ================================================================== -->
+    <record id="wa_template_add_variable_wizard_view_form" model="ir.ui.view">
+        <field name="name">wa.template.add.variable.wizard.form</field>
+        <field name="model">wa.template.add.variable.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Insert Variable">
+                <group>
+                    <field name="template_id" invisible="1"/>
+                    <field name="model_id" invisible="1"/>
+                    <field name="component"/>
+                    <field name="button_id"
+                           invisible="component != 'button'"
+                           required="component == 'button'"/>
+                    <field name="field_id"/>
+                    <field name="sample_value"/>
+                </group>
+                <footer>
+                    <button name="action_add"
+                            string="Insert"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-plus"/>
+                    <button string="Cancel"
+                            class="btn-secondary"
+                            special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                   Window Action                                    -->
+    <!-- ================================================================== -->
+    <record id="action_wa_template_add_variable_wizard" model="ir.actions.act_window">
+        <field name="name">Insert Variable</field>
+        <field name="res_model">wa.template.add.variable.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+</odoo>

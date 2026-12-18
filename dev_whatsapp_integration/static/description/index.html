@@ -1,0 +1,1653 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>
+    WhatsApp Integration for Odoo 19 | WhatsApp Cloud API | Templates,
+    Campaigns, Discuss, Dashboard
+  </title>
+  <meta name="description"
+    content="Odoo 19 WhatsApp Integration powered by Meta Graph API v22.0. Multi-account configuration, message templates with live preview, bulk marketing campaigns, real-time Discuss chat, CRM lead creation, analytics dashboard, chat transfer, 24h window management, webhook security, and multi-company support." />
+  <meta name="keywords"
+    content="whatsapp integration odoo, whatsapp Odoo 19, odoo whatsapp cloud api, whatsapp business api odoo, whatsapp templates odoo, whatsapp campaign odoo, odoo discuss whatsapp, whatsapp crm lead odoo, whatsapp dashboard odoo, whatsapp marketing odoo, meta graph api odoo, whatsapp bulk messaging odoo, odoo whatsapp module, whatsapp chat transfer odoo, odoo whatsapp live chat, whatsapp carousel template odoo, whatsapp multi account odoo" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css"
+    integrity="sha384-1BmE4kWBq78iYhFldvKuhfTAU6auU8tT94WrHftjDbrCEXSU1oBoqyl2QvZ6jIW3" crossorigin="anonymous" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</head>
+
+<body>
+  <div class="container mt-5">
+    <!-- hero section -->
+    <section id="dev_hero" class="mt-2">
+      <div style="background-color:#07AB44; border-radius:14px; padding:30px 24px;">
+        <div class="text-center">
+          <i class="fa fa-whatsapp" style="color:#ffffff; font-size:58px; line-height:1;"></i>
+          <h1 style="color:#ffffff; font-weight:800; font-size:36px; margin:18px 0 12px 0;">WhatsApp
+            Integration in Odoo</h1>
+          <p style="
+                color: #dcf8c6;
+                margin: 0 0 20px;
+                font-size: 13px;
+                letter-spacing: 0.5px;
+              ">
+            Templates &bull; Campaigns &bull; Discuss &bull; Dashboard &bull;
+            CRM &bull; Multi-Account
+          </p>
+          <p
+            style="color:#fff; font-size:16px; line-height:1.7; max-width:92%; margin-left:auto; margin-right:auto; margin-bottom:24px; text-align:justify;">
+            <b>WhatsApp Integration Odoo app</b> brings the official WhatsApp Business Cloud
+            API right into Odoo, so your sales, support, and marketing teams can talk to customers, send updates, and
+            run campaigns without ever leaving the system. Connect one or several WhatsApp Business numbers and start
+            messaging in minutes.
+            Build approved message templates with a live phone-style preview, then reach people one to one or in bulk:
+            order confirmations, payment reminders, delivery updates, offers, and broadcasts to thousands of contacts,
+            all scheduled and rate-controlled to stay within WhatsApp limits. <br /><br />
+            Every incoming message opens as a chat in Odoo Discuss, where your team replies with text and media, sees
+            the 24-hour reply window countdown, hands a chat to the right colleague, and turns a conversation into a CRM
+            lead with the full history attached. A built-in dashboard shows delivery, read, and reply rates along with
+            cost, so you always know what is working.
+            From a single shop to a multi-company business, WhatsApp Integration for Odoo keeps every conversation,
+            contact, and campaign in one place your team can rely on.
+          </p>
+          <div>
+            <span style="
+                  display: inline-block;
+                  padding: 6px 14px;
+                  margin: 3px;
+                  font-size: 13px;
+                  font-weight: 600;
+                  color: #07AB44;
+                  background-color: #fff;
+                  border-radius: 20px;
+                ">
+              <i class="fa fa-check-circle" style="margin-right: 4px; color: #25d366"></i>
+              Community
+            </span>
+            <span style="
+                  display: inline-block;
+                  padding: 6px 14px;
+                  margin: 3px;
+                  font-size: 13px;
+                  font-weight: 600;
+                  color: #07AB44;
+                  background-color: #fff;
+                  border-radius: 20px;
+                ">
+              <i class="fa fa-check-circle" style="margin-right: 4px; color: #25d366"></i>
+              Enterprise
+            </span>
+            <span style="
+                  display: inline-block;
+                  padding: 6px 14px;
+                  margin: 3px;
+                  font-size: 13px;
+                  font-weight: 600;
+                  color: #07AB44;
+                  background-color: #fff;
+                  border-radius: 20px;
+                ">
+              <i class="fa fa-check-circle" style="margin-right: 4px; color: #25d366"></i>
+              Odoo.sh
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- key highlights -->
+    <section id="dev_highlights" class="mt-5">
+      <div class="text-center">
+        <p class="mb-0" style="color:#07AB44; font-weight:600; font-size:25px;">KEY HIGHLIGHTS</p>
+        <img src="images/seprator.png" alt="seprator" width="150" />
+      </div>
+      <div class="row mt-4">
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1; border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-cogs" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Multiple Account Configuration
+            </h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Connect multiple WhatsApp Business
+              numbers, each with its own credentials and webhook.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1;  border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-bell" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Live Notification</h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Get an instant sticky alert in the
+              sidebar the moment a new WhatsApp message arrives.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1;  border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-handshake-o" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Discuss to Lead</h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Create CRM leads directly from
+              WhatsApp chats, with the full conversation saved.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1;  border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-user-plus" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Multi-User Channel</h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Invite several agents into one
+              WhatsApp conversation for collaborative support.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1;  border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-bar-chart" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Advanced Dashboard</h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Volume charts, delivery funnel, cost
+              breakdown, and multi-filter reporting in one place.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1;  border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-bullhorn" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Bulk Marketing</h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Large-scale campaigns with scheduling,
+              send windows, rate control, and per-recipient tracking.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1;  border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-mobile" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Templates and Live Preview
+            </h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Standard, Carousel, LTO, and Auth
+              templates with a phone-mockup preview and one-click approval.</p>
+          </div>
+        </div>
+        <div class="col-lg-3 col-md-6 col-12" style="margin-bottom:20px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #e8f5f1;  border-radius:12px; padding:26px 18px; text-align:center; min-height:212px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div
+              style="background-color:#e8f5f1; width:64px; height:64px; border-radius:50%; text-align:center; line-height:64px; margin-left:auto; margin-right:auto; margin-bottom:14px;">
+              <i class="fa fa-comments" style="color:#07AB44; font-size:28px; line-height:64px;"></i>
+            </div>
+            <h5 style="color:#07AB44; font-size:16px; font-weight:700; margin:0 0 8px 0;">Channel Management</h5>
+            <p style="color:#666666; font-size:13px; line-height:1.55; margin:0;">Auto channel creation, 24-hour window
+              tracking, chat transfer, assignment, and priority levels.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- features list -->
+    <section id="dev_features" class="mt-5">
+      <div class="text-center">
+        <p class="mb-0" style="color:#07AB44; font-weight:600; font-size:25px;">FEATURES</p>
+        <img src="images/seprator.png" alt="seprator" width="150" />
+      </div>
+      <section style="background-color:#f5f6f7; padding:44px 24px; margin-top:24px; border-radius:14px;">
+        <div style="max-width:1200px; margin-left:auto; margin-right:auto;">
+          <div class="row">
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-cogs" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Multi-Account Configuration</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Connect multiple WhatsApp
+                    Business numbers with per-account credentials, a one-click connection test, and per-account webhook
+                    URLs.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-file-text-o" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Template Management</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">All template types: Standard,
+                    Carousel, Limited Time Offer, and Authentication, with text, image, video, document, or location
+                    headers and every button type.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-mobile" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">Live
+                    Template Preview</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">A phone-mockup preview shows
+                    exactly how your message will look on WhatsApp before you submit it for approval.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-check-circle" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Template Approval Workflow</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Submit templates for approval in
+                    one click and watch the status update automatically: draft, pending, approved, or rejected. Import
+                    and delete just as easily.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-code" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Dynamic Variable Mapping</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Map template variables to Odoo
+                    fields so content fills in automatically, with default and sample values for headers, body, and
+                    buttons.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-bullhorn" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Marketing Campaigns</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Run large campaigns using Odoo
+                    contacts, marketing groups, an imported list, or all combined, with full scheduling, timezone, and
+                    send-window support.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-tasks" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">Batch
+                    and Rate Control</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Set batch size and send rate,
+                    and pause, resume, cancel, or reset a campaign at any time. Every recipient is tracked individually.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-comments" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Real-Time Discuss Chat</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Incoming messages open a
+                    dedicated WhatsApp channel in Discuss, and your replies are delivered to the customer over WhatsApp
+                    automatically.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-clock-o" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    24-Hour Window Management</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">A live countdown shows the
+                    WhatsApp reply window, and the composer switches to templates the moment it closes so messages never
+                    fail.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-paperclip" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">Full
+                    Media Support</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Send and receive images, video,
+                    audio, documents, stickers, locations, and contacts, with media saved as Odoo attachments
+                    automatically.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-handshake-o" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">CRM
+                    Lead Creation</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Turn a WhatsApp conversation
+                    into a CRM lead straight from Discuss, with the full chat history saved on the lead.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-exchange" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">Chat
+                    Transfer and Assignment</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Transfer chats between agents
+                    with a note, auto-assign new chats to a team, and track status and priority through to resolution.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-user-plus" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">Invite
+                    Users to a Chat</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Add internal users to an ongoing
+                    WhatsApp conversation so they can see the full history and help out together.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-bar-chart" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Analytics Dashboard</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Summary tiles, daily volume
+                    charts, a delivery funnel, top campaigns and templates, and cost breakdown by country, all with
+                    flexible filters.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-list-alt" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Central Message Log</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Every inbound and outbound
+                    message in one log, with its full status: queued, sent, delivered, read, or failed, plus timestamps.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-users" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Marketing Contacts and Groups</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Keep dedicated WhatsApp contacts
+                    and audience groups with CSV or Excel import, opt-in tracking, phone deduplication, and partner
+                    linking.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-address-book" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">Auto
+                    Contact Creation</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Unknown senders become contacts
+                    automatically, with country detection, language, and proper international phone formatting.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-shield" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">
+                    Security and Multi-Company</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Three access levels (User,
+                    Manager, Administrator), per-company record access on all data, and secure, token-based media
+                    serving.</p>
+                </div>
+              </div>
+            </div>
+            <div class="col-md-6" style="margin-bottom:24px;">
+              <div
+                style="background-color:#ffffff; border:1px solid #ececec;  border-radius:10px; padding:22px; min-height:140px; box-shadow:0 2px 10px rgba(0,0,0,0.06);">
+                <div
+                  style="background-color:#07AB44; width:60px; height:60px; border-radius:10px; text-align:center; line-height:60px; float:left; margin-right:18px;">
+                  <i class="fa fa-commenting-o" style="color:#ffffff; font-size:26px; line-height:60px;"></i>
+                </div>
+                <div style="overflow:hidden;">
+                  <h4 style="color:#07AB44; margin:0 0 6px 0; font-size:18px; font-weight:700; line-height:1.25;">Send
+                    from Chatter</h4>
+                  <p style="color:#555555; margin:0; font-size:14px; line-height:1.55;">Send an approved WhatsApp
+                    template from any contact's chatter: pick the template, fill the values, and send without leaving
+                    the form.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- marketing campaign powerhouse -->
+    <section id="dev_marketing" class="mt-5">
+      <div class="text-center">
+        <p class="mb-0" style="color:#07AB44; font-weight:600; font-size:25px;">MARKETING CAMPAIGN POWERHOUSE</p>
+        <img src="images/seprator.png" alt="seprator" width="150" />
+        <p style="font-size:16px; color:#5a5a5a; max-width:760px; margin:12px auto 0; line-height:1.6;">
+          From a quick 50-contact broadcast to a push with thousands of recipients, here is how a WhatsApp campaign
+          flows in Odoo, with full control over audience, scheduling, and reporting at every step.
+        </p>
+      </div>
+
+      <div style="max-width:860px; margin-left:auto; margin-right:auto; margin-top:28px;">
+        <div
+          style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:22px 24px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+          <div
+            style="background-color:#07AB44; width:56px; height:56px; border-radius:50%; text-align:center; line-height:56px; float:left; margin-right:18px;">
+            <i class="fa fa-users" style="color:#ffffff; font-size:24px; line-height:56px;"></i>
+          </div>
+          <div style="overflow:hidden;">
+            <h4 style="margin:0 0 6px 0; font-size:19px; font-weight:700; line-height:1.2;">
+              <span style="color:#9fd9b8; margin-right:8px;">01</span><span style="color:#07AB44;">Pick Your
+                Audience</span>
+            </h4>
+            <p style="color:#555555; margin:0; font-size:14px; line-height:1.6;">Build your recipient list from any
+              source, on its own or all combined, with duplicate numbers removed automatically.</p>
+            <div style="margin-top:8px;"><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">Marketing
+                Groups</span><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">Odoo
+                Contacts</span><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">CSV
+                / Excel Import</span><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">All
+                Combined</span></div>
+          </div>
+        </div>
+        <div style="text-align:center; padding:6px 0;">
+          <i class="fa fa-angle-down" style="color:#25D366; font-size:28px;"></i>
+        </div>
+        <div
+          style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:22px 24px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+          <div
+            style="background-color:#07AB44; width:56px; height:56px; border-radius:50%; text-align:center; line-height:56px; float:left; margin-right:18px;">
+            <i class="fa fa-magic" style="color:#ffffff; font-size:24px; line-height:56px;"></i>
+          </div>
+          <div style="overflow:hidden;">
+            <h4 style="margin:0 0 6px 0; font-size:19px; font-weight:700; line-height:1.2;">
+              <span style="color:#9fd9b8; margin-right:8px;">02</span><span style="color:#07AB44;">Prepare and
+                Personalize</span>
+            </h4>
+            <p style="color:#555555; margin:0; font-size:14px; line-height:1.6;">The Prepare Audience step cleans the
+              list and fills in each template’s variables, so every message goes out personalized to the contact.</p>
+          </div>
+        </div>
+        <div style="text-align:center; padding:6px 0;">
+          <i class="fa fa-angle-down" style="color:#25D366; font-size:28px;"></i>
+        </div>
+        <div
+          style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:22px 24px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+          <div
+            style="background-color:#07AB44; width:56px; height:56px; border-radius:50%; text-align:center; line-height:56px; float:left; margin-right:18px;">
+            <i class="fa fa-calendar" style="color:#ffffff; font-size:24px; line-height:56px;"></i>
+          </div>
+          <div style="overflow:hidden;">
+            <h4 style="margin:0 0 6px 0; font-size:19px; font-weight:700; line-height:1.2;">
+              <span style="color:#9fd9b8; margin-right:8px;">03</span><span style="color:#07AB44;">Schedule the
+                Send</span>
+            </h4>
+            <p style="color:#555555; margin:0; font-size:14px; line-height:1.6;">Choose a date and time with timezone
+              support, set a send window for quiet hours, and define batch size and send rate to stay within WhatsApp
+              limits.</p>
+          </div>
+        </div>
+        <div style="text-align:center; padding:6px 0;">
+          <i class="fa fa-angle-down" style="color:#25D366; font-size:28px;"></i>
+        </div>
+        <div
+          style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:22px 24px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+          <div
+            style="background-color:#07AB44; width:56px; height:56px; border-radius:50%; text-align:center; line-height:56px; float:left; margin-right:18px;">
+            <i class="fa fa-paper-plane" style="color:#ffffff; font-size:24px; line-height:56px;"></i>
+          </div>
+          <div style="overflow:hidden;">
+            <h4 style="margin:0 0 6px 0; font-size:19px; font-weight:700; line-height:1.2;">
+              <span style="color:#9fd9b8; margin-right:8px;">04</span><span style="color:#07AB44;">Send and Track</span>
+            </h4>
+            <p style="color:#555555; margin:0; font-size:14px; line-height:1.6;">Messages go out in steady, throttled
+              batches that you can pause, resume, or cancel at any time. Every recipient is tracked on its own with
+              timestamps and error details.</p>
+            <div style="margin-top:8px;"><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">Pending</span><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">Sent</span><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">Delivered</span><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">Read</span><span
+                style="display:inline-block; background-color:#e8f5f1; color:#07AB44; font-size:12px; font-weight:600; padding:5px 12px; border-radius:16px; margin:4px 6px 0 0;">Failed</span>
+            </div>
+          </div>
+        </div>
+        <div style="text-align:center; padding:6px 0;">
+          <i class="fa fa-angle-down" style="color:#25D366; font-size:28px;"></i>
+        </div>
+        <div
+          style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:22px 24px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+          <div
+            style="background-color:#07AB44; width:56px; height:56px; border-radius:50%; text-align:center; line-height:56px; float:left; margin-right:18px;">
+            <i class="fa fa-bar-chart" style="color:#ffffff; font-size:24px; line-height:56px;"></i>
+          </div>
+          <div style="overflow:hidden;">
+            <h4 style="margin:0 0 6px 0; font-size:19px; font-weight:700; line-height:1.2;">
+              <span style="color:#9fd9b8; margin-right:8px;">05</span><span style="color:#07AB44;">Measure
+                Results</span>
+            </h4>
+            <p style="color:#555555; margin:0; font-size:14px; line-height:1.6;">A live dashboard shows delivery and
+              read rates, daily volume, a delivery funnel, your top campaigns, and cost breakdown by country.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- tabs -->
+    <section id="tabs" class="mt-5">
+      <ul class="nav nav-tabs justify-content-center pb-2" role="tablist">
+        <li class="nav-item rounded mx-1"
+          style="cursor: pointer; text-decoration: none; background-color: #e8f5f1; font-weight: 600; font-size: 14px;">
+          <a class="nav-link active rounded" data-bs-toggle="tab" href="#Configurations" role="tab"
+            style="color:#07AB44; cursor: pointer; border: 1px solid #07AB44 !important; padding: 10px 20px; display: block; text-decoration: none;">
+            Screenshots &amp; Flow
+          </a>
+        </li>
+        <li class="nav-item rounded mx-1"
+          style="cursor: pointer; text-decoration: none; background-color: #e8f5f1; font-weight: 600; font-size: 14px;">
+          <a class="nav-link rounded" data-bs-toggle="tab" href="#Release" role="tab"
+            style="color:#07AB44; cursor: pointer; border: 1px solid #07AB44 !important; padding: 10px 20px; display: block; text-decoration: none;">
+            Releases
+          </a>
+        </li>
+        <li class="nav-item rounded mx-1"
+          style="cursor: pointer; text-decoration: none; background-color: #e8f5f1; font-weight: 600; font-size: 14px;">
+          <a class="nav-link rounded" data-bs-toggle="tab" href="#faqs" role="tab"
+            style="color:#07AB44; cursor: pointer; border: 1px solid #07AB44 !important; padding: 10px 20px; display: block; text-decoration: none;">
+            FAQs
+          </a>
+        </li>
+        <li class="nav-item rounded mx-1"
+          style="cursor: pointer; text-decoration: none; background-color: #e8f5f1; font-weight: 600; font-size: 14px;">
+          <a class="nav-link rounded" data-bs-toggle="tab" href="#support" role="tab"
+            style="color:#07AB44; cursor: pointer; border: 1px solid #07AB44 !important; padding: 10px 20px; display: block; text-decoration: none;">
+            Support
+          </a>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <div class="tab-pane fade show active" id="Configurations" role="tabpanel">
+          <section id="screenshot" class="text-center" style="color: #07AB44">
+            <!-- WhatsApp Analytics Dashboard -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">
+                Real-Time WhatsApp Analytics Dashboard</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Track every WhatsApp conversation, campaign, and template at a
+                glance. Monitor sent, delivered, read, and failed messages with
+                interactive charts, KPI cards, and per-account performance
+                metrics all from one centralized dashboard.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/wa_dashboard.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- WhatsApp Account Configuration -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">Easy
+                WhatsApp Cloud API Account Setup</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Connect your WhatsApp Business Account in minutes using Meta
+                Graph API credentials. Validate the connection, auto-generate
+                per-account webhook URLs, link multiple phone numbers, and
+                manage unlimited WABA accounts from a single Odoo instance.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/wa_configuration.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Template Configuration -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">
+                WhatsApp Template Builder with Live Preview</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Design rich WhatsApp message templates with a true-to-phone
+                live preview. Build Standard, Carousel, Limited-Time Offer,
+                and Authentication (OTP) templates with dynamic variables,
+                header media, quick-reply and call-to-action buttons then
+                submit for Meta approval in a single click.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/wa_template_configuration.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Contact Chatter -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">Send
+                WhatsApp Messages from Any Chatter</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Trigger approved WhatsApp templates directly from the chatter
+                of contacts, leads, sales orders, invoices, or any record.
+                Auto-fill variables from record fields, attach files, and
+                deliver order updates, payment reminders, and confirmations
+                without leaving the form view.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/contact_chatter.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Discuss Chat -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">
+                Two-Way WhatsApp Live Chat in Odoo Discuss</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Reply to WhatsApp customers in real time from Odoo Discuss.
+                Each conversation opens as a dedicated channel exchange
+                text, images, videos, documents, voice notes, and stickers
+                with built-in 24-hour messaging window tracking and automatic
+                contact creation on first inbound message.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/send_discuss_template.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Lead Creation from Discuss -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">
+                Convert WhatsApp Chats into CRM Leads</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Turn any WhatsApp conversation into a qualified CRM lead in
+                one click. Capture customer details, assign salespersons, set
+                expected revenue, and keep the full chat history attached to
+                the lead closing the loop between marketing, sales, and
+                customer support.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/wa_crm_lead_create_from_discuss.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Transfer Chat -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">
+                Transfer WhatsApp Conversations Between Agents</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Hand off WhatsApp chats to the right teammate without losing
+                context. Select an agent, add a private transfer note, and
+                the system automatically updates channel membership, notifies
+                both parties, and preserves the entire conversation history
+                for seamless customer support.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/wa_transfer_chat.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Invite Users -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">
+                Multi-Agent Collaboration on WhatsApp Chats</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Invite teammates, managers, or specialists into any ongoing
+                WhatsApp conversation for collaborative support. Invited
+                users gain instant access to the full chat history, can
+                co-respond to the customer, and add internal notes perfect
+                for escalations and team-based selling.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/wa_invite_users.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Contact & Group Management -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">
+                WhatsApp Contact & Audience Group Management</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Build targeted WhatsApp audiences with ease. Bulk-import
+                contacts from CSV or Excel, create unlimited segmented groups,
+                manage opt-in / opt-out compliance, automatically deduplicate
+                phone numbers, and link records seamlessly to your Odoo contacts for
+                a single customer view.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/wa_create_contact_grp.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+
+            <!-- Bulk Marketing & Campaigns -->
+            <div class="mt-4">
+              <h3 style="color:#07AB44; font-size:26px; font-weight:700; margin:0 0 12px 0; letter-spacing:0.3px;">Bulk
+                WhatsApp Campaigns & Broadcast Marketing</h3>
+              <div style="width:56px; height:3px; background-color:#25D366; margin:0 auto 16px;"></div>
+              <p
+                style="color:#555555; font-weight:400; font-size:15px; line-height:1.7; max-width:780px; margin:0 auto 22px;">
+                Launch high-impact WhatsApp marketing campaigns to thousands
+                of contacts at once. Pick an approved template, target one or
+                more audience groups, schedule for the perfect time, throttle
+                send-rate to stay within Meta limits, and track delivery,
+                read, and reply rates in real time.
+              </p>
+              <div
+                style="border:1px solid #e6e6e6; border-radius:12px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.10);">
+                <video width="100%" controls autoplay muted style="display: block;">
+                  <source src="screens/create_campaign.mov" type="video/mp4">
+                </video>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="tab-pane fade" id="Release" role="tabpanel">
+          <div class="shadow-lg p-5 bg-white mt-3" style="border-radius:14px; border:none;">
+            <h4 class="fw-bold mb-4" style="color:#07AB44;">Version History</h4>
+            <div style="margin-left:12px; border-left:3px solid #d6efe0; padding-left:28px; padding-top:4px;">
+              <div>
+                <h5 style="margin:0 0 4px 0; font-weight:700; color:#2b2b2b; font-size:19px;">
+                  <span
+                    style="display:inline-block; width:15px; height:15px; border-radius:50%; background-color:#07AB44; margin-left:-36px; margin-right:21px;"></span>
+                  Version 1.0
+                  <span
+                    style="display:inline-block; background-color:#07AB44; color:#ffffff; font-size:12px; font-weight:600; padding:3px 12px; border-radius:14px; margin-left:8px; vertical-align:middle;">Current</span>
+                </h5>
+                <p style="color:#999999; font-size:13px; margin:0 0 12px 36px;">Released on 20th March 2026</p>
+                <div style="margin-left:36px; color:#555555; font-size:14px; line-height:1.95;">
+                  <div><i class="fa fa-check-circle" style="color:#07AB44; margin-right:9px;"></i>Initial release.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tab-pane fade" id="faqs" role="tabpanel">
+          <section id="faq" class="mt-3">
+            <!-- FAQ 1 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  Is this app compatible with Odoo Enterprise?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Yes. This module works with
+                  <b>Odoo 19 Community, Enterprise, and Odoo.sh</b>. No
+                  additional configuration is needed for any edition.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 2 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  Do I need a Meta Business Account to use this module?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Yes. You need a <b>Meta Developer account</b> with a
+                  WhatsApp Business App. You will need your
+                  <b>App ID, WABA ID, Phone Number ID, App Secret</b>, and a
+                  <b>permanent System User access token</b> (the temporary
+                  token from API Setup expires in 24 hours). Detailed setup
+                  steps are provided in the module documentation.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 3 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  Can I connect multiple WhatsApp numbers?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Absolutely. The module supports
+                  <b>multi-account configuration</b>. Each WhatsApp Business
+                  number gets its own credentials, webhook URL, verify token,
+                  and bot user. All accounts work independently with full data
+                  isolation.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 4 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  What happens when the 24-hour messaging window expires?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  WhatsApp enforces a <b>24-hour window</b> from the
+                  customer's last message. The module tracks this in real time
+                  and shows a countdown in the Discuss UI. When the window
+                  expires, the composer
+                  <b>automatically switches to template mode</b> so you can
+                  send an approved template to re-engage the customer.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 5 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  What template types are supported?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  All four Meta template types: <b>Standard</b> (text, media,
+                  buttons), <b>Carousel</b> (swipeable multi-card),
+                  <b>Limited Time Offer</b> (with expiration countdown), and
+                  <b>Authentication</b> (OTP/copy-code). Each supports headers
+                  (Text, Image, Video, Document, Location) and buttons (Quick
+                  Reply, URL, Phone, Copy Code, Flow).
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 6 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  How does the campaign audience system work?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  You have <b>four audience sources</b>: select Odoo partners
+                  directly or via domain filter, choose marketing contact
+                  groups, upload a CSV/Excel file, or combine all three. The
+                  <b>Prepare Audience</b> action deduplicates phone numbers
+                  and resolves template variables before sending. Each
+                  recipient is tracked individually with status, timestamps,
+                  and error details.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 7 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  Is it secure? How are webhooks verified?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Yes. Every incoming webhook is verified using
+                  <b>HMAC-SHA256 signature</b> with your App Secret. Messages
+                  are deduplicated by WhatsApp ID to prevent replay attacks.
+                  The module uses <b>three-tier security groups</b> (User,
+                  Manager, Administrator), multi-company record rules, and
+                  token-based secure media serving with SHA-256 hash
+                  validation.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 8 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  Does this work with multi-company setups?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Yes. All WhatsApp models (accounts, templates, campaigns,
+                  messages, contacts, etc.) have
+                  <b>multi-company record rules</b>. Users only see records
+                  belonging to their allowed companies. Each company can have
+                  its own WhatsApp accounts and configurations.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 9 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  Are there any Python dependencies?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Yes, two: <b>phonenumbers</b> (for phone parsing, country
+                  detection, and E.164 formatting) and <b>openpyxl</b> (for
+                  Excel file import). Install them with
+                  <code style="
+                        background-color: #f0f0f0;
+                        padding: 2px 6px;
+                        border-radius: 3px;
+                      ">pip install phonenumbers openpyxl</code>.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 10 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  If I need customization, how can I contact?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Please reach out to us at <b>odoo@devintellecs.com</b>. We
+                  offer customization, integration, and consulting services
+                  tailored to your business needs.
+                </p>
+              </div>
+            </div>
+
+            <!-- FAQ 11 -->
+            <div class="shadow-lg rounded" style="
+                  padding: 0;
+                  margin-bottom: 14px;
+                  overflow: hidden;
+                  border-left: 4px solid #25d366;
+                ">
+              <div style="padding: 16px 20px">
+                <p style="
+                      margin: 0 0 8px;
+                      font-size: 16px;
+                      font-weight: 700;
+                      color: #07AB44;
+                    ">
+                  <i class="fa fa-question-circle" style="margin-right: 8px; color: #25d366"></i>
+                  Do I get free support and updates?
+                </p>
+                <p style="
+                      margin: 0;
+                      font-size: 14px;
+                      color: #555;
+                      padding-left: 28px;
+                    ">
+                  Yes. You get <b>free support for 90 days</b> from the date
+                  of purchase covering doubts, queries, and bug fixes
+                  (excluding data recovery). You also get
+                  <b>free lifetime updates</b> for this module.
+                </p>
+              </div>
+            </div>
+          </section>
+        </div>
+        <div class="tab-pane fade" id="support" role="tabpanel">
+          <section id="support" class="mt-4">
+            <div
+              style="background-color:#ffffff; border:1px solid #ececec; border-radius:14px; padding:36px 28px; box-shadow:0 4px 16px rgba(0,0,0,0.06); text-align:center;">
+              <div
+                style="background-color:#e8f5f1; width:84px; height:84px; border-radius:50%; text-align:center; line-height:84px; margin-left:auto; margin-right:auto; margin-bottom:18px;">
+                <i class="fa fa-life-ring" style="color:#07AB44; font-size:40px; line-height:84px;"></i>
+              </div>
+              <h3 style="color:#2b2b2b; font-weight:700; font-size:24px; margin:0 0 12px 0;">Free 90 Days Support</h3>
+              <p
+                style="color:#666666; font-size:15px; line-height:1.7; max-width:780px; margin-left:auto; margin-right:auto; margin-bottom:22px;">
+                DevIntelle provides free 90 days support for any doubts, queries, and bug fixing (excluding data
+                recovery) or any issues related to this app. This is applicable from the date of purchase.
+              </p>
+              <a href="mailto:odoo@devintellecs.com"
+                style="display:inline-block; background-color:#07AB44; color:#ffffff; font-weight:600; padding:11px 26px; border-radius:26px; text-decoration:none;"><i
+                  class="fa fa-envelope" style="margin-right:8px;"></i>odoo@devintellecs.com</a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- whyus -->
+    <section id="whyus" class="mt-5">
+      <div class="text-center">
+        <p class="mb-0 fw-bold fs-3" style="color:#07AB44;">Why Us?</p>
+        <img src="images/seprator.png" alt="seprator" width="120" />
+      </div>
+      <div
+        style="background-color:#07AB44; border-radius:16px; padding:40px; box-shadow:0 8px 24px rgba(0,0,0,0.10); margin-top:24px;">
+        <div class="row align-items-center">
+          <div class="col-lg-4 text-center" style="margin-bottom:22px;">
+            <div style="background-color:#ffffff; border-radius:14px; padding:24px; display:inline-block;">
+              <img src="images/logo.png" alt="DevIntelle" style="width:210px;" />
+            </div>
+          </div>
+          <div class="col-lg-8">
+            <p style="color:#eafaf0; font-size:16px; line-height:1.7; margin:0 0 22px 0;">
+              DevIntelle Consulting Services Pvt Ltd is an India/USA based Odoo service provider with
+              <b style="color:#ffffff;">12+ years of experience</b>. We offer implementation, customization, migration,
+              support, and training, helping you get the most out of your Odoo system.
+            </p>
+            <div class="row text-center" style="margin-bottom:24px;">
+              <div class="col-4">
+                <div style="background-color:#ffffff; border-radius:12px; padding:16px 8px;">
+                  <div style="color:#07AB44; font-size:26px; font-weight:800; line-height:1.1;">12+</div>
+                  <div style="color:#555555; font-size:12px; font-weight:600; margin-top:4px;">Years Experience</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div style="background-color:#ffffff; border-radius:12px; padding:16px 8px;">
+                  <div style="color:#07AB44; font-size:26px; font-weight:800; line-height:1.1;">1250+</div>
+                  <div style="color:#555555; font-size:12px; font-weight:600; margin-top:4px;">Apps Published</div>
+                </div>
+              </div>
+              <div class="col-4">
+                <div style="background-color:#ffffff; border-radius:12px; padding:16px 8px;">
+                  <div style="color:#07AB44; font-size:26px; font-weight:800; line-height:1.1;">90</div>
+                  <div style="color:#555555; font-size:12px; font-weight:600; margin-top:4px;">Days Free Support</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <a href="https://apps.odoo.com/apps/modules/browse?author=DevIntelle%20Consulting%20Service%20Pvt.Ltd"
+                style="display:inline-block; background-color:#07AB44; color:#ffffff; font-weight:600; padding:11px 26px; border:2px solid #ffffff; border-radius:26px; text-decoration:none; margin:4px;">More
+                Apps</a>
+              <a href="mailto:odoo@devintellecs.com"
+                style="display:inline-block; background-color:#ffffff; color:#07AB44; font-weight:600; padding:11px 26px; border:2px solid #ffffff; border-radius:26px; text-decoration:none; margin:4px;">Ask
+                for Demo</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- apps you may like -->
+    <section id="dev_relatedapps" class="mt-5">
+      <div class="text-center">
+        <p class="mb-0 fw-bold fs-3" style="color:#07AB44;">Apps You May Like</p>
+        <img src="images/seprator.png" alt="seprator" width="170" />
+      </div>
+      <p class="text-center mb-4"
+        style="color:#777777; font-size:15px; max-width:760px; margin-left:auto; margin-right:auto;">
+        Bring all of your Meta and WhatsApp conversations and sales channels into Odoo. Explore the rest of our
+        connector family.
+      </p>
+      <div class="row mt-2">
+        <div class="col-md-4 col-sm-6" style="margin-bottom:28px;">
+          <a href="https://apps.odoo.com/apps/modules/19.0/dev_whatsapp_chatbot" target="_blank"
+            style="text-decoration:none;">
+            <div
+              style="background-color:#ffffff; border:1px solid #ececec; border-radius:14px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,0.08); min-height:300px;">
+              <div style="background-color:#128C7E; padding:26px 0; text-align:center;">
+                <div
+                  style="background-color:#ffffff; width:72px; height:72px; border-radius:50%; text-align:center; line-height:72px; margin-left:auto; margin-right:auto;">
+                  <i class="fa fa-comments" style="color:#128C7E; font-size:32px; line-height:72px;"></i>
+                </div>
+              </div>
+              <div style="padding:24px 22px; text-align:center;">
+                <h4 style="color:#2b2b2b; font-size:18px; font-weight:700; margin:0 0 10px 0;">WhatsApp Chatbot</h4>
+                <p style="color:#777777; font-size:13px; line-height:1.55; margin:0 0 18px 0;">Answer common WhatsApp
+                  questions automatically with a chatbot.</p>
+                <span
+                  style="display:inline-block; background-color:#128C7E; color:#ffffff; font-size:13px; font-weight:600; padding:9px 24px; border-radius:22px;">View
+                  App <i class="fa fa-arrow-right" style="margin-left:6px;"></i></span>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:28px;">
+          <a href="https://apps.odoo.com/apps/modules/19.0/dev_whatsapp_calls_integration" target="_blank"
+            style="text-decoration:none;">
+            <div
+              style="background-color:#ffffff; border:1px solid #ececec; border-radius:14px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,0.08); min-height:300px;">
+              <div style="background-color:#075E54; padding:26px 0; text-align:center;">
+                <div
+                  style="background-color:#ffffff; width:72px; height:72px; border-radius:50%; text-align:center; line-height:72px; margin-left:auto; margin-right:auto;">
+                  <i class="fa fa-phone" style="color:#075E54; font-size:32px; line-height:72px;"></i>
+                </div>
+              </div>
+              <div style="padding:24px 22px; text-align:center;">
+                <h4 style="color:#2b2b2b; font-size:18px; font-weight:700; margin:0 0 10px 0;">WhatsApp Calls
+                  Integration</h4>
+                <p style="color:#777777; font-size:13px; line-height:1.55; margin:0 0 18px 0;">Place and track WhatsApp
+                  voice calls connected to Odoo.</p>
+                <span
+                  style="display:inline-block; background-color:#075E54; color:#ffffff; font-size:13px; font-weight:600; padding:9px 24px; border-radius:22px;">View
+                  App <i class="fa fa-arrow-right" style="margin-left:6px;"></i></span>
+              </div>
+            </div>
+          </a>
+        </div>
+
+        <div class="col-md-4 col-sm-6" style="margin-bottom:28px;">
+          <a href="https://apps.odoo.com/apps/modules/19.0/dev_meta_fb_messenger" target="_blank"
+            style="text-decoration:none;">
+            <div
+              style="background-color:#ffffff; border:1px solid #ececec; border-radius:14px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,0.08); min-height:300px;">
+              <div style="background-color:#1877F2; padding:26px 0; text-align:center;">
+                <div
+                  style="background-color:#ffffff; width:72px; height:72px; border-radius:50%; text-align:center; line-height:72px; margin-left:auto; margin-right:auto;">
+                  <i class="fa fa-facebook-square" style="color:#1877F2; font-size:34px; line-height:72px;"></i>
+                </div>
+              </div>
+              <div style="padding:24px 22px; text-align:center;">
+                <h4 style="color:#2b2b2b; font-size:18px; font-weight:700; margin:0 0 10px 0;">Facebook Messenger
+                  Integration</h4>
+                <p style="color:#777777; font-size:13px; line-height:1.55; margin:0 0 18px 0;">Chat with Facebook Page
+                  customers inside Odoo Discuss.</p>
+                <span
+                  style="display:inline-block; background-color:#1877F2; color:#ffffff; font-size:13px; font-weight:600; padding:9px 24px; border-radius:22px;">View
+                  App <i class="fa fa-arrow-right" style="margin-left:6px;"></i></span>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:28px;">
+          <a href="https://apps.odoo.com/apps/modules/19.0/dev_meta_instagram_messenger" target="_blank"
+            style="text-decoration:none;">
+            <div
+              style="background-color:#ffffff; border:1px solid #ececec; border-radius:14px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,0.08); min-height:300px;">
+              <div style="background-color:#E1306C; padding:26px 0; text-align:center;">
+                <div
+                  style="background-color:#ffffff; width:72px; height:72px; border-radius:50%; text-align:center; line-height:72px; margin-left:auto; margin-right:auto;">
+                  <i class="fa fa-instagram" style="color:#E1306C; font-size:34px; line-height:72px;"></i>
+                </div>
+              </div>
+              <div style="padding:24px 22px; text-align:center;">
+                <h4 style="color:#2b2b2b; font-size:18px; font-weight:700; margin:0 0 10px 0;">Instagram Messenger
+                  Integration</h4>
+                <p style="color:#777777; font-size:13px; line-height:1.55; margin:0 0 18px 0;">Reply to Instagram direct
+                  messages inside Odoo Discuss.</p>
+                <span
+                  style="display:inline-block; background-color:#E1306C; color:#ffffff; font-size:13px; font-weight:600; padding:9px 24px; border-radius:22px;">View
+                  App <i class="fa fa-arrow-right" style="margin-left:6px;"></i></span>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:28px;">
+          <a href="https://apps.odoo.com/apps/modules/19.0/dev_facebook_crm_leads" target="_blank"
+            style="text-decoration:none;">
+            <div
+              style="background-color:#ffffff; border:1px solid #ececec; border-radius:14px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,0.08); min-height:300px;">
+              <div style="background-color:#1877F2; padding:26px 0; text-align:center;">
+                <div
+                  style="background-color:#ffffff; width:72px; height:72px; border-radius:50%; text-align:center; line-height:72px; margin-left:auto; margin-right:auto;">
+                  <i class="fa fa-bullhorn" style="color:#1877F2; font-size:32px; line-height:72px;"></i>
+                </div>
+              </div>
+              <div style="padding:24px 22px; text-align:center;">
+                <h4 style="color:#2b2b2b; font-size:18px; font-weight:700; margin:0 0 10px 0;">Facebook Leads Connector
+                </h4>
+                <p style="color:#777777; font-size:13px; line-height:1.55; margin:0 0 18px 0;">Sync Facebook Lead Ads
+                  into Odoo CRM automatically, mapped and assigned.</p>
+                <span
+                  style="display:inline-block; background-color:#1877F2; color:#ffffff; font-size:13px; font-weight:600; padding:9px 24px; border-radius:22px;">View
+                  App <i class="fa fa-arrow-right" style="margin-left:6px;"></i></span>
+              </div>
+            </div>
+          </a>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:28px;">
+          <a href="https://apps.odoo.com/apps/modules/19.0/dev_facebook_shop_integration" target="_blank"
+            style="text-decoration:none;">
+            <div
+              style="background-color:#ffffff; border:1px solid #ececec; border-radius:14px; overflow:hidden; box-shadow:0 6px 18px rgba(0,0,0,0.08); min-height:300px;">
+              <div style="background-color:#1877F2; padding:26px 0; text-align:center;">
+                <div
+                  style="background-color:#ffffff; width:72px; height:72px; border-radius:50%; text-align:center; line-height:72px; margin-left:auto; margin-right:auto;">
+                  <i class="fa fa-shopping-cart" style="color:#1877F2; font-size:32px; line-height:72px;"></i>
+                </div>
+              </div>
+              <div style="padding:24px 22px; text-align:center;">
+                <h4 style="color:#2b2b2b; font-size:18px; font-weight:700; margin:0 0 10px 0;">Facebook Shop Integration
+                </h4>
+                <p style="color:#777777; font-size:13px; line-height:1.55; margin:0 0 18px 0;">Put your Odoo product
+                  catalog in front of shoppers on Facebook.</p>
+                <span
+                  style="display:inline-block; background-color:#1877F2; color:#ffffff; font-size:13px; font-weight:600; padding:9px 24px; border-radius:22px;">View
+                  App <i class="fa fa-arrow-right" style="margin-left:6px;"></i></span>
+              </div>
+            </div>
+          </a>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- services -->
+    <section id="services" class="mt-5">
+      <div class="text-center">
+        <p class="mb-0 fw-bold fs-3" style="color:#07AB44;">Devintelle Odoo Services</p>
+        <img src="images/seprator.png" alt="seprator" width="170" />
+      </div>
+      <div class="row mt-4">
+        <div class="col-md-4 col-sm-6" style="margin-bottom:24px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:25px 22px; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.06); min-height:180px;">
+            <div
+              style="background-color:#e8f5f1; width:70px; height:70px; border-radius:50%; text-align:center; line-height:70px; margin-left:auto; margin-right:auto; margin-bottom:16px;">
+              <i class="fa fa-cloud-upload" style="color:#07AB44; font-size:32px; line-height:70px;"></i>
+            </div>
+            <h4 style="color:#2b2b2b; font-size:17px; font-weight:700; margin:0 0 8px 0;">Odoo Implementation</h4>
+            <p style="color:#777777; font-size:13px; line-height:1.55; margin:0;">Get Odoo set up and running for your
+              business the right way.</p>
+          </div>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:24px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:25px 22px; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.06); min-height:180px;">
+            <div
+              style="background-color:#e8f5f1; width:70px; height:70px; border-radius:50%; text-align:center; line-height:70px; margin-left:auto; margin-right:auto; margin-bottom:16px;">
+              <i class="fa fa-cog" style="color:#07AB44; font-size:32px; line-height:70px;"></i>
+            </div>
+            <h4 style="color:#2b2b2b; font-size:17px; font-weight:700; margin:0 0 8px 0;">Odoo Customization</h4>
+            <p style="color:#777777; font-size:13px; line-height:1.55; margin:0;">Tailor Odoo to fit exactly how your
+              team likes to work.</p>
+          </div>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:24px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:25px 22px; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.06); min-height:180px;">
+            <div
+              style="background-color:#e8f5f1; width:70px; height:70px; border-radius:50%; text-align:center; line-height:70px; margin-left:auto; margin-right:auto; margin-bottom:16px;">
+              <i class="fa fa-link" style="color:#07AB44; font-size:32px; line-height:70px;"></i>
+            </div>
+            <h4 style="color:#2b2b2b; font-size:17px; font-weight:700; margin:0 0 8px 0;">Odoo Integration</h4>
+            <p style="color:#777777; font-size:13px; line-height:1.55; margin:0;">Connect Odoo with the tools and
+              platforms you rely on.</p>
+          </div>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:24px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:25px 22px; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.06); min-height:180px;">
+            <div
+              style="background-color:#e8f5f1; width:70px; height:70px; border-radius:50%; text-align:center; line-height:70px; margin-left:auto; margin-right:auto; margin-bottom:16px;">
+              <i class="fa fa-rocket" style="color:#07AB44; font-size:32px; line-height:70px;"></i>
+            </div>
+            <h4 style="color:#2b2b2b; font-size:17px; font-weight:700; margin:0 0 8px 0;">Odoo Migration</h4>
+            <p style="color:#777777; font-size:13px; line-height:1.55; margin:0;">Move to a newer Odoo version smoothly,
+              with your data intact.</p>
+          </div>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:24px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:25px 22px; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.06); min-height:180px;">
+            <div
+              style="background-color:#e8f5f1; width:70px; height:70px; border-radius:50%; text-align:center; line-height:70px; margin-left:auto; margin-right:auto; margin-bottom:16px;">
+              <i class="fa fa-desktop" style="color:#07AB44; font-size:32px; line-height:70px;"></i>
+            </div>
+            <h4 style="color:#2b2b2b; font-size:17px; font-weight:700; margin:0 0 8px 0;">Odoo Training</h4>
+            <p style="color:#777777; font-size:13px; line-height:1.55; margin:0;">Help your team get confident and
+              productive in Odoo.</p>
+          </div>
+        </div>
+        <div class="col-md-4 col-sm-6" style="margin-bottom:24px;">
+          <div
+            style="background-color:#ffffff; border:1px solid #ececec; border-radius:12px; padding:25px 22px; text-align:center; box-shadow:0 4px 14px rgba(0,0,0,0.06); min-height:180px;">
+            <div
+              style="background-color:#e8f5f1; width:70px; height:70px; border-radius:50%; text-align:center; line-height:70px; margin-left:auto; margin-right:auto; margin-bottom:16px;">
+              <i class="fa fa-comments" style="color:#07AB44; font-size:32px; line-height:70px;"></i>
+            </div>
+            <h4 style="color:#2b2b2b; font-size:17px; font-weight:700; margin:0 0 8px 0;">Odoo Support</h4>
+            <p style="color:#777777; font-size:13px; line-height:1.55; margin:0;">Reliable help whenever you have
+              questions or run into issues.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- footer -->
+    <section id="footer" class="mt-5 mb-4">
+      <div class="text-center">
+        <p class="mb-0 fw-bold fs-3" style="color:#07AB44;">Connect Us</p>
+        <img src="images/seprator.png" alt="seprator" width="170" />
+      </div>
+      <div
+        style="background-color:#ffffff; border:1px solid #ececec; border-radius:16px; padding:36px 32px; margin-top:24px; box-shadow:0 6px 18px rgba(0,0,0,0.07);">
+        <div class="row align-items-center">
+          <div class="col-md-5 text-center" style="margin-bottom:20px;">
+            <img src="images/logo.png" alt="DevIntelle Consulting Services" height="84" style="margin-bottom:16px;" />
+            <h4 style="color:#2b2b2b; font-weight:700; font-size:20px; margin:0 0 10px 0;">DevIntelle Consulting
+              Services</h4>
+            <p
+              style="color:#777777; font-size:14px; line-height:1.65; max-width:340px; margin-left:auto; margin-right:auto; margin-bottom:0;">
+              Your Odoo implementation, customization, and integration partner. Reach out anytime, we are happy to help.
+            </p>
+          </div>
+          <div class="col-md-7">
+            <a href="https://web.whatsapp.com/send?phone=+918780543446&text=Hi" target="_blank"
+              style="display:block; background-color:#f6f8fa; border:1px solid #eceff2; border-radius:10px; padding:14px 18px; margin-bottom:12px; text-decoration:none; color:#2b2b2b; font-size:16px; font-weight:600;">
+              <i class="fa fa-whatsapp"
+                style="color:#25D366; font-size:22px; margin-right:14px; vertical-align:middle;"></i><span
+                style="vertical-align:middle;">+91 87805 43446</span>
+            </a>
+            <a href="skype:devintelle?chat" target="_blank"
+              style="display:block; background-color:#f6f8fa; border:1px solid #eceff2; border-radius:10px; padding:14px 18px; margin-bottom:12px; text-decoration:none; color:#2b2b2b; font-size:16px; font-weight:600;">
+              <i class="fa fa-skype"
+                style="color:#00AFF0; font-size:22px; margin-right:14px; vertical-align:middle;"></i><span
+                style="vertical-align:middle;">@devintelle</span>
+            </a>
+            <a href="mailto:odoo@devintellecs.com" target="_blank"
+              style="display:block; background-color:#f6f8fa; border:1px solid #eceff2; border-radius:10px; padding:14px 18px; margin-bottom:18px; text-decoration:none; color:#2b2b2b; font-size:16px; font-weight:600;">
+              <i class="fa fa-envelope"
+                style="color:#07AB44; font-size:20px; margin-right:14px; vertical-align:middle;"></i><span
+                style="vertical-align:middle;">odoo@devintellecs.com</span>
+            </a>
+            <div style="border-top:1px solid #eeeeee; margin-bottom:18px;"></div>
+            <p style="color:#999999; font-size:12px; font-weight:600; letter-spacing:0.5px; margin:0 0 12px 0;">FOLLOW
+              US</p>
+            <div>
+              <a href="https://www.instagram.com/devintelle_odoo/" target="_blank"
+                style="display:inline-block; width:46px; height:46px; border-radius:50%; background-color:#f3f5f7; text-align:center; line-height:46px; margin-right:8px; margin-bottom:8px; text-decoration:none;">
+                <img src="images/insta.png" alt="Instagram" height="22" style="vertical-align:middle;" />
+              </a>
+              <a href="https://www.facebook.com/Odoodevintellecs/" target="_blank"
+                style="display:inline-block; width:46px; height:46px; border-radius:50%; background-color:#f3f5f7; text-align:center; line-height:46px; margin-right:8px; margin-bottom:8px; text-decoration:none;">
+                <img src="images/fb.png" alt="Facebook" height="22" style="vertical-align:middle;" />
+              </a>
+              <a href="https://www.youtube.com/channel/UCrmu-T0c8rhMXGuB44bH7gA" target="_blank"
+                style="display:inline-block; width:46px; height:46px; border-radius:50%; background-color:#f3f5f7; text-align:center; line-height:46px; margin-right:8px; margin-bottom:8px; text-decoration:none;">
+                <img src="images/yt.png" alt="YouTube" height="22" style="vertical-align:middle;" />
+              </a>
+              <a href="https://twitter.com/devintelle" target="_blank"
+                style="display:inline-block; width:46px; height:46px; border-radius:50%; background-color:#f3f5f7; text-align:center; line-height:46px; margin-right:8px; margin-bottom:8px; text-decoration:none;">
+                <img src="images/twit.png" alt="Twitter" height="22"
+                  style="vertical-align:middle; border-radius:5px;" />
+              </a>
+              <a href="https://www.linkedin.com/in/devintelle-odoo-service-provide-34785b144/" target="_blank"
+                style="display:inline-block; width:46px; height:46px; border-radius:50%; background-color:#f3f5f7; text-align:center; line-height:46px; margin-right:8px; margin-bottom:8px; text-decoration:none;">
+                <img src="images/in.png" alt="LinkedIn" height="22" style="vertical-align:middle;" />
+              </a>
+              <a href="https://in.pinterest.com/devintellecs_odoo_expert/" target="_blank"
+                style="display:inline-block; width:46px; height:46px; border-radius:50%; background-color:#f3f5f7; text-align:center; line-height:46px; margin-right:8px; margin-bottom:8px; text-decoration:none;">
+                <img src="images/pin.png" alt="Pinterest" height="22" style="vertical-align:middle;" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</body>
+
+</html>

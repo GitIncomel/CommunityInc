@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                   Wizard Form View                                 -->
+    <!-- ================================================================== -->
+    <record id="wa_template_test_wizard_view_form" model="ir.ui.view">
+        <field name="name">wa.template.test.wizard.form</field>
+        <field name="model">wa.template.test.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Test WhatsApp Template">
+                <group>
+                    <field name="template_id"
+                           readonly="context.get('default_template_id')"/>
+                    <field name="phone"
+                           placeholder="+1234567890"/>
+                    <field name="template_type" invisible="1"/>
+                    <field name="lto_has_expiration" invisible="1"/>
+                    <field name="lto_expiration_time"
+                           invisible="1"/>
+                </group>
+                <footer>
+                    <button name="action_send_test"
+                            string="Send Test"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-flask"/>
+                    <button string="Cancel"
+                            class="btn-secondary"
+                            special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                   Window Action                                    -->
+    <!-- ================================================================== -->
+    <record id="action_wa_template_test_wizard" model="ir.actions.act_window">
+        <field name="name">Test WhatsApp Template</field>
+        <field name="res_model">wa.template.test.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+</odoo>

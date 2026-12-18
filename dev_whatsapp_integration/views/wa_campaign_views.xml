@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                       Form View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_campaign_view_form" model="ir.ui.view">
+        <field name="name">wa.campaign.form</field>
+        <field name="model">wa.campaign</field>
+        <field name="arch" type="xml">
+            <form string="WhatsApp Campaign">
+                <header>
+                    <button name="action_prepare_audience"
+                            string="Prepare Audience"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-users"
+                            invisible="state != 'draft'"/>
+                    <button name="action_send_now"
+                            string="Send Now"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-paper-plane"
+                            invisible="state != 'draft'"
+                            confirm="Are you sure you want to send this campaign now?"/>
+                    <button name="action_schedule"
+                            string="Schedule"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-clock-o"
+                            invisible="state != 'draft'"/>
+                    <button name="action_pause"
+                            string="Pause"
+                            type="object"
+                            icon="fa-pause"
+                            invisible="state != 'sending'"/>
+                    <button name="action_resume"
+                            string="Resume"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-play"
+                            invisible="state != 'paused'"/>
+                    <button name="action_reschedule"
+                            string="Reschedule"
+                            type="object"
+                            icon="fa-calendar"
+                            invisible="state != 'scheduled'"/>
+                    <button name="action_cancel"
+                            string="Cancel"
+                            type="object"
+                            icon="fa-ban"
+                            invisible="state not in ('draft', 'scheduled', 'sending', 'paused')"
+                            confirm="Are you sure you want to cancel this campaign?"/>
+                    <button name="action_reset_draft"
+                            string="Reset to Draft"
+                            type="object"
+                            icon="fa-undo"
+                            invisible="state not in ('cancelled', 'done')"
+                            confirm="This will remove all recipients. Continue?"/>
+                    <field name="state"
+                           widget="statusbar"
+                           statusbar_visible="draft,scheduled,sending,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name" placeholder="e.g. February Promo Campaign" readonly="state != 'draft'"/>
+                        </h1>
+                    </div>
+
+                    <!-- Stat buttons -->
+                    <div class="oe_button_box" name="button_box">
+                        <button class="oe_stat_button" icon="fa-users" disabled="1">
+                            <field name="recipient_count" string="Recipients"
+                                   widget="statinfo"/>
+                        </button>
+                        <button class="oe_stat_button" icon="fa-check" disabled="1">
+                            <field name="sent_count" string="Sent"
+                                   widget="statinfo"/>
+                        </button>
+                        <button class="oe_stat_button" icon="fa-check-circle" disabled="1">
+                            <field name="delivered_count" string="Delivered"
+                                   widget="statinfo"/>
+                        </button>
+                        <button class="oe_stat_button" icon="fa-eye" disabled="1">
+                            <field name="read_count" string="Read"
+                                   widget="statinfo"/>
+                        </button>
+                        <button class="oe_stat_button" icon="fa-exclamation-triangle" disabled="1">
+                            <field name="failed_count" string="Failed"
+                                   widget="statinfo"/>
+                        </button>
+                        <button class="oe_stat_button" icon="fa-hourglass-half" disabled="1">
+                            <field name="pending_count" string="Pending"
+                                   widget="statinfo"/>
+                        </button>
+                    </div>
+
+                    <notebook>
+                        <page string="Setup" name="setup">
+                            <group>
+                                <group string="Template">
+                                    <field name="account_id" readonly="state != 'draft'"/>
+                                    <field name="template_id" readonly="state != 'draft'"/>
+                                    <field name="template_type" invisible="1"/>
+                                    <field name="lto_has_expiration" invisible="1"/>
+                                    <field name="lto_expiration_time"
+                                           invisible="1"/>
+                                </group>
+                                <group string="Audience">
+                                    <field name="audience_type"/>
+                                    <field name="contact_selection"
+                                           widget="radio" options="{'horizontal': True}"
+                                           readonly="state != 'draft'"
+                                           invisible="audience_type not in ('odoo_contacts', 'combined')"/>
+                                    <field name="partner_domain"
+                                           widget="domain"
+                                           options="{'model': 'res.partner'}"
+                                           invisible="contact_selection != 'filter' or audience_type not in ('odoo_contacts', 'combined')"
+                                           readonly="state != 'draft'"/>
+                                    <field name="contact_group_ids"
+                                           widget="many2many_tags"
+                                           invisible="audience_type not in ('marketing_groups', 'combined')"
+                                           readonly="state != 'draft'"/>
+                                    <field name="import_file"
+                                           filename="import_filename"
+                                           invisible="audience_type not in ('import_file', 'combined')"
+                                           readonly="state != 'draft'"/>
+                                    <field name="import_filename" invisible="1"/>
+                                </group>
+                            </group>
+                            <group>
+                                <group string="Schedule">
+                                    <field name="send_mode" widget="radio" options="{'horizontal': True}"/>
+                                    <field name="scheduled_date_display" 
+                                           string="Scheduled Date"
+                                           invisible="send_mode != 'scheduled'"/>
+                                    <field name="scheduled_date" invisible="1"/>
+                                    <field name="timezone"/>
+                                </group>
+                                <group string="Throttling">
+                                    <field name="use_send_window" readonly="state != 'draft'"/>
+                                    <field name="window_start"
+                                           widget="float_time"
+                                           invisible="not use_send_window"
+                                           readonly="state != 'draft'"/>
+                                    <field name="window_end"
+                                           widget="float_time"
+                                           invisible="not use_send_window"
+                                           readonly="state != 'draft'"/>
+                                    <field name="send_rate" readonly="state != 'draft'"/>
+                                    <field name="batch_size" readonly="state != 'draft'"/>
+                                </group>
+                            </group>
+                            <group invisible="1">
+                                <field name="company_id"
+                                       groups="base.group_multi_company"/>
+                            </group>
+                        </page>
+                        <page string="Recipients" name="recipients">
+                            <field name="recipient_ids" readonly="state != 'draft'">
+                                <list string="Recipients"
+                                      decoration-success="status == 'read'"
+                                      decoration-info="status in ('sent', 'delivered')"
+                                      decoration-danger="status == 'failed'"
+                                      decoration-muted="status == 'pending'">
+                                    <field name="name"/>
+                                    <field name="phone"/>
+                                    <field name="status"
+                                           widget="badge"
+                                           decoration-success="status == 'read'"
+                                           decoration-info="status in ('sent', 'delivered')"
+                                           decoration-danger="status == 'failed'"/>
+                                    <field name="sent_at"/>
+                                    <field name="delivered_at"/>
+                                    <field name="read_at"/>
+                                    <field name="error_message"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       List View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_campaign_view_list" model="ir.ui.view">
+        <field name="name">wa.campaign.list</field>
+        <field name="model">wa.campaign</field>
+        <field name="arch" type="xml">
+            <list string="WhatsApp Campaigns"
+                  decoration-success="state == 'done'"
+                  decoration-info="state == 'sending'"
+                  decoration-muted="state == 'cancelled'"
+                  decoration-warning="state in ('scheduled', 'paused')">
+                <field name="name"/>
+                <field name="template_id"/>
+                <field name="state"
+                       widget="badge"
+                       decoration-success="state == 'done'"
+                       decoration-info="state in ('sending', 'scheduled')"
+                       decoration-danger="state == 'cancelled'"
+                       decoration-warning="state == 'paused'"/>
+                <field name="recipient_count"/>
+                <field name="sent_count"/>
+                <field name="scheduled_date_display" 
+                       string="Scheduled Date"/>
+                <field name="scheduled_date" invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       Search View                                  -->
+    <!-- ================================================================== -->
+    <record id="wa_campaign_view_search" model="ir.ui.view">
+        <field name="name">wa.campaign.search</field>
+        <field name="model">wa.campaign</field>
+        <field name="arch" type="xml">
+            <search string="Search Campaigns">
+                <field name="name"/>
+                <field name="template_id"/>
+                <field name="account_id"/>
+                <separator/>
+                <filter name="filter_draft"
+                        string="Draft"
+                        domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_scheduled"
+                        string="Scheduled"
+                        domain="[('state', '=', 'scheduled')]"/>
+                <filter name="filter_sending"
+                        string="Sending"
+                        domain="[('state', '=', 'sending')]"/>
+                <filter name="filter_done"
+                        string="Done"
+                        domain="[('state', '=', 'done')]"/>
+                <filter name="filter_paused"
+                        string="Paused"
+                        domain="[('state', '=', 'paused')]"/>
+                <filter name="filter_cancelled"
+                        string="Cancelled"
+                        domain="[('state', '=', 'cancelled')]"/>
+                <separator/>
+                <group>
+                    <filter name="groupby_account"
+                            string="Account"
+                            context="{'group_by': 'account_id'}"/>
+                    <filter name="groupby_state"
+                            string="State"
+                            context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                  Campaign Recipient List View                      -->
+    <!-- ================================================================== -->
+    <record id="wa_campaign_recipient_view_list" model="ir.ui.view">
+        <field name="name">wa.campaign.recipient.list</field>
+        <field name="model">wa.campaign.recipient</field>
+        <field name="arch" type="xml">
+            <list string="Campaign Recipients"
+                  decoration-success="status == 'read'"
+                  decoration-info="status in ('sent', 'delivered')"
+                  decoration-danger="status == 'failed'"
+                  decoration-muted="status == 'pending'">
+                <field name="campaign_id"/>
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="status"
+                       widget="badge"
+                       decoration-success="status == 'read'"
+                       decoration-info="status in ('sent', 'delivered')"
+                       decoration-danger="status == 'failed'"/>
+                <field name="sent_at"/>
+                <field name="delivered_at"/>
+                <field name="read_at"/>
+                <field name="error_message"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--              Campaign Recipient Search View                        -->
+    <!-- ================================================================== -->
+    <record id="wa_campaign_recipient_view_search" model="ir.ui.view">
+        <field name="name">wa.campaign.recipient.search</field>
+        <field name="model">wa.campaign.recipient</field>
+        <field name="arch" type="xml">
+            <search string="Search Recipients">
+                <field name="name"/>
+                <field name="phone"/>
+                <field name="campaign_id"/>
+                <separator/>
+                <filter name="filter_pending"
+                        string="Pending"
+                        domain="[('status', '=', 'pending')]"/>
+                <filter name="filter_sent"
+                        string="Sent"
+                        domain="[('status', '=', 'sent')]"/>
+                <filter name="filter_delivered"
+                        string="Delivered"
+                        domain="[('status', '=', 'delivered')]"/>
+                <filter name="filter_read"
+                        string="Read"
+                        domain="[('status', '=', 'read')]"/>
+                <filter name="filter_failed"
+                        string="Failed"
+                        domain="[('status', '=', 'failed')]"/>
+                <separator/>
+                <group>
+                    <filter name="groupby_campaign"
+                            string="Campaign"
+                            context="{'group_by': 'campaign_id'}"/>
+                    <filter name="groupby_status"
+                            string="Status"
+                            context="{'group_by': 'status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+</odoo>

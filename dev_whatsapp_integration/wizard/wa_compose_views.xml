@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                   Wizard Form View                                 -->
+    <!-- ================================================================== -->
+    <record id="wa_compose_wizard_view_form" model="ir.ui.view">
+        <field name="name">wa.compose.wizard.form</field>
+        <field name="model">wa.compose.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Send WhatsApp Template">
+                <group>
+                    <field name="channel_id" readonly="1"/>
+                    <field name="account_id" invisible="1"/>
+                    <field name="template_id"/>
+                </group>
+                <group string="Template Variables"
+                       invisible="not variable_ids">
+                    <field name="variable_ids" nolabel="1">
+                        <list editable="bottom">
+                            <field name="component" readonly="1"/>
+                            <field name="position" readonly="1"/>
+                            <field name="label" readonly="1"/>
+                            <field name="value"/>
+                        </list>
+                    </field>
+                </group>
+                <footer>
+                    <button name="action_send"
+                            string="Send"
+                            type="object"
+                            class="oe_highlight"
+                            icon="fa-paper-plane"/>
+                    <button string="Cancel"
+                            class="btn-secondary"
+                            special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                   Window Action                                    -->
+    <!-- ================================================================== -->
+    <record id="action_wa_compose_wizard" model="ir.actions.act_window">
+        <field name="name">Send WhatsApp Template</field>
+        <field name="res_model">wa.compose.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+</odoo>

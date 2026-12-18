@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+
+    <!-- Process Campaigns - every 1 minute -->
+    <record id="cron_wa_campaign_process" model="ir.cron">
+        <field name="name">WhatsApp: Process Campaigns</field>
+        <field name="model_id" ref="model_wa_campaign"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_process()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+        <field name="active">True</field>
+    </record>
+
+    <!-- Sync Template Status - every 6 hours -->
+    <record id="cron_wa_template_sync" model="ir.cron">
+        <field name="name">WhatsApp: Sync Template Status</field>
+        <field name="model_id" ref="model_wa_template"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_status()</field>
+        <field name="interval_number">6</field>
+        <field name="interval_type">hours</field>
+        <field name="active">True</field>
+    </record>
+
+    <!-- Refresh Quality Scores - daily -->
+    <record id="cron_wa_template_quality" model="ir.cron">
+        <field name="name">WhatsApp: Refresh Template Quality</field>
+        <field name="model_id" ref="model_wa_template"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_refresh_quality()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+
+    <!-- Format Phone Numbers - daily -->
+    <record id="cron_wa_format_phones" model="ir.cron">
+        <field name="name">WhatsApp: Format Phone Numbers</field>
+        <field name="model_id" ref="model_res_partner"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_format_wa_phones()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+
+    <!-- Refresh Access Tokens - daily (only acts when token expires within 7 days) -->
+    <record id="cron_wa_refresh_tokens" model="ir.cron">
+        <field name="name">WhatsApp: Refresh Access Tokens</field>
+        <field name="model_id" ref="model_wa_account"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_refresh_tokens()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+
+    <!-- Cleanup Temp Media - daily -->
+    <record id="cron_wa_cleanup_media" model="ir.cron">
+        <field name="name">WhatsApp: Cleanup Temp Media</field>
+        <field name="model_id" ref="model_wa_message"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_cleanup_media()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">days</field>
+        <field name="active">True</field>
+    </record>
+
+</odoo>

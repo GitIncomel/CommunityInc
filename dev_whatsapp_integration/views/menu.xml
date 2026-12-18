@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                   Window Actions                                   -->
+    <!-- ================================================================== -->
+
+    <!-- Dashboard Client Action -->
+    <record id="action_wa_dashboard" model="ir.actions.client">
+        <field name="name">WhatsApp Dashboard</field>
+        <field name="tag">wa_dashboard</field>
+    </record>
+
+    <!-- Conversations: discuss.channel filtered to whatsapp type -->
+    <record id="action_wa_conversations" model="ir.actions.act_window">
+        <field name="name">WhatsApp Conversations</field>
+        <field name="res_model">discuss.channel</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('channel_type', '=', 'whatsapp')]</field>
+        <field name="context">{}</field>
+    </record>
+
+    <!-- Templates -->
+    <record id="action_wa_template" model="ir.actions.act_window">
+        <field name="name">WhatsApp Templates</field>
+        <field name="res_model">wa.template</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create your first WhatsApp template
+            </p>
+            <p>
+                Templates must be submitted to Meta for approval before they can be used to send messages.
+            </p>
+        </field>
+    </record>
+
+    <!-- Campaigns -->
+    <record id="action_wa_campaign" model="ir.actions.act_window">
+        <field name="name">WhatsApp Campaigns</field>
+        <field name="res_model">wa.campaign</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create your first WhatsApp campaign
+            </p>
+            <p>
+                Send bulk WhatsApp template messages to your contacts with scheduling and throttling.
+            </p>
+        </field>
+    </record>
+
+    <!-- Campaign Recipients -->
+    <record id="action_wa_campaign_recipient" model="ir.actions.act_window">
+        <field name="name">Campaign Recipients</field>
+        <field name="res_model">wa.campaign.recipient</field>
+        <field name="view_mode">list</field>
+        <field name="context">{}</field>
+    </record>
+
+    <!-- Contact Groups -->
+    <record id="action_wa_contact_group" model="ir.actions.act_window">
+        <field name="name">Contact Groups</field>
+        <field name="res_model">wa.contact.group</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Create your first contact group
+            </p>
+            <p>
+                Organize your WhatsApp contacts into groups for targeted campaigns.
+            </p>
+        </field>
+    </record>
+
+    <!-- Messages -->
+    <record id="action_wa_message" model="ir.actions.act_window">
+        <field name="name">WhatsApp Messages</field>
+        <field name="res_model">wa.message</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+    </record>
+
+    <!-- Accounts -->
+    <record id="action_wa_account" model="ir.actions.act_window">
+        <field name="name">WhatsApp Accounts</field>
+        <field name="res_model">wa.account</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Configure your first WhatsApp account
+            </p>
+            <p>
+                Connect your WhatsApp Business API account using Meta Cloud API credentials.
+            </p>
+        </field>
+    </record>
+
+
+    <!-- ================================================================== -->
+    <!--                   Menu Hierarchy                                   -->
+    <!-- ================================================================== -->
+
+    <!-- Root Menu -->
+    <menuitem id="menu_wa_root"
+              name="WhatsApp"
+              web_icon="dev_whatsapp_integration,static/description/icon.png"
+              sequence="100"/>
+
+    <!-- Dashboard -->
+    <menuitem id="menu_wa_dashboard"
+              name="WhatsApp Dashboard"
+              parent="menu_wa_root"
+              action="action_wa_dashboard"
+              groups="dev_whatsapp_integration.group_wa_manager"
+              sequence="10"/>
+              
+    <!-- Templates -->
+    <menuitem id="menu_wa_templates"
+              name="Templates"
+              parent="menu_wa_root"
+              action="action_wa_template"
+              groups="dev_whatsapp_integration.group_wa_user"
+              sequence="30"/>
+
+    <!-- Marketing Parent Menu -->
+    <menuitem id="menu_wa_marketing_parent"
+              name="Marketing"
+              parent="menu_wa_root"
+              groups="dev_whatsapp_integration.group_wa_manager"
+              sequence="50"/>
+
+    <menuitem id="menu_wa_campaigns"
+              name="Campaigns"
+              parent="menu_wa_marketing_parent"
+              action="action_wa_campaign"
+              sequence="10"/>
+
+    <!-- Marketing > Contacts -->
+    <menuitem id="menu_wa_contacts"
+              name="Marketing Contacts"
+              parent="menu_wa_marketing_parent"
+              action="action_wa_contact"
+              sequence="10"/>
+
+    <!-- Marketing > Groups -->
+    <menuitem id="menu_wa_contact_groups"
+              name="Marketing Groups"
+              parent="menu_wa_marketing_parent"
+              action="action_wa_contact_group"
+              sequence="20"/>
+
+    <!-- Messages -->
+    <menuitem id="menu_wa_messages"
+              name="Messages"
+              parent="menu_wa_root"
+              action="action_wa_message"
+              groups="dev_whatsapp_integration.group_wa_user"
+              sequence="60"/>
+
+    <!-- Configuration Parent Menu -->
+    <menuitem id="menu_wa_config_parent"
+              name="Configuration"
+              parent="menu_wa_root"
+              groups="dev_whatsapp_integration.group_wa_manager"
+              sequence="100"/>
+
+    <!-- Configuration > WhatsApp Accounts -->
+    <menuitem id="menu_wa_accounts"
+              name="WhatsApp Accounts"
+              parent="menu_wa_config_parent"
+              action="action_wa_account"
+              sequence="10"/>   
+
+    <!-- Technical > Webhook Logs -->
+    <menuitem id="menu_wa_webhook_logs"
+              name="Webhook Logs"
+              parent="mail.mail_menu_technical"
+              action="action_wa_webhook_log"
+              sequence="20"/>
+    <!-- Configuration > Pricing -->
+    <!-- <menuitem id="menu_wa_pricing"
+              name="Pricing"
+              parent="menu_wa_config_parent"
+              action="action_wa_pricing"
+              sequence="20"/> -->
+
+</odoo>

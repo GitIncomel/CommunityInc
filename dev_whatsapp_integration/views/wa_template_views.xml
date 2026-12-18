@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                       Form View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_template_view_form" model="ir.ui.view">
+        <field name="name">wa.template.form</field>
+        <field name="model">wa.template</field>
+        <field name="arch" type="xml">
+            <form string="WhatsApp Template">
+                <header>
+                    <button name="action_submit_for_approval"
+                        string="Submit for Approval"
+                        type="object"
+                        class="oe_highlight"
+                        icon="fa-paper-plane"
+                        invisible="state not in ('draft', 'rejected')" 
+                        groups="dev_whatsapp_integration.group_wa_manager"/>
+                    <button name="action_delete_from_meta"
+                        string="Delete from Meta"
+                        type="object"
+                        class="btn-danger"
+                        icon="fa-trash"
+                        invisible="not meta_id"
+                        confirm="Are you sure you want to delete this template from Meta?" 
+                        groups="dev_whatsapp_integration.group_wa_manager"/>
+                    <button name="action_check_status"
+                        string="Check Status"
+                        type="object"
+                        icon="fa-refresh"
+                        invisible="not meta_id" />
+                    <button name="%(dev_whatsapp_integration.action_wa_template_test_wizard)d"
+                        string="Test Send"
+                        type="action"
+                        icon="fa-flask"
+                        invisible="state != 'approved'"
+                        context="{'default_template_id': id}" />
+                    <field name="state"
+                        widget="statusbar"
+                        statusbar_visible="draft,pending,approved" />
+                </header>
+                <sheet>
+                    <div class="oe_title mb-3">
+                        <label for="name" />
+                        <h1>
+                            <field name="name" readonly="state == 'approved'" />
+                        </h1>
+                    </div>
+                    <div class="wa-form-split-layout">
+                        <!-- Left: fields -->
+                        <div class="wa-form-fields">
+                            <group readonly="state == 'approved'">
+                                <!-- <group> -->
+                                <group>
+                                    <field name="name" placeholder="e.g. order_confirmation"
+                                        invisible="1" readonly="state == 'approved'"/>
+                                    <field name="account_id" readonly="state == 'approved'"/>
+                                    <field name="category" readonly="state == 'approved'"/>
+                                    <field name="language" readonly="state == 'approved'"/>
+                                </group>
+                                <group>
+                                    <field name="template_type" readonly="state == 'approved'"/>
+                                    <field name="model_id" readonly="state == 'approved' and not is_imported"/>
+                                    <field name="meta_id" readonly="1" invisible="1" />
+                                    <field name="quality_score" widget="badge"
+                                        decoration-success="quality_score == 'high'"
+                                        decoration-warning="quality_score == 'medium'"
+                                        decoration-danger="quality_score == 'low'" 
+                                        readonly="state == 'approved'"/>
+                                    <field name="company_id"
+                                        groups="base.group_multi_company" invisible="1" 
+                                        readonly="state == 'approved'"/>
+                                </group>
+                                <!-- </group> -->
+                            </group>
+                            <separator string="Header" invisible="template_type == 'carousel'"/>
+                            <!-- Header -->
+                            <group readonly="state == 'approved'" invisible="template_type == 'carousel'">
+                                <field name="header_type"
+                                    invisible="template_type == 'authentication'" widget="radio"
+                                    options="{'horizontal': True}" readonly="state == 'approved'"/>
+                                <field name="header_text"
+                                    invisible="header_type != 'text' or template_type == 'authentication'" readonly="state == 'approved'"/>
+                                <button
+                                    name="%(dev_whatsapp_integration.action_wa_template_add_variable_wizard)d"
+                                    string="Insert Variable"
+                                    type="action"
+                                    class="btn-link btn-sm ps-0"
+                                    icon="fa-plus-circle"
+                                    invisible="header_type != 'text' or template_type == 'authentication' or not model_id or state == 'approved'"
+                                    context="{'default_template_id': id, 'default_component': 'header'}"/>
+                                <field name="header_attachment_ids" widget="many2many_binary"
+                                    invisible="header_type not in ('image', 'video', 'document') or template_type == 'authentication'" readonly="state == 'approved'"/>
+                            </group>
+                            <!-- Location fields -->
+                            <group invisible="header_type != 'location'" readonly="state == 'approved'">
+                                <field name="location_name" />
+                                <field name="location_address" />
+                                <field name="location_latitude" />
+                                <field name="location_longitude" />
+                            </group>
+                            <separator string="Body" />
+
+                            <!-- Body + Insert Variable -->
+                            <group readonly="state == 'approved'">
+                                <div invisible="template_type == 'authentication'">
+                                    <field name="body"
+                                        placeholder="Enter message body with {{1}} placeholders..."  readonly="state == 'approved'"/>
+                                    <button
+                                        name="%(dev_whatsapp_integration.action_wa_template_add_variable_wizard)d"
+                                        string="Insert Variable"
+                                        type="action"
+                                        class="btn-link btn-sm ps-0"
+                                        icon="fa-plus-circle"
+                                        invisible="not model_id or state == 'approved'"
+                                        context="{'default_template_id': id, 'default_component': 'body'}" />
+                                </div>
+                            </group>
+                            <separator string="Footer" invisible="template_type in ['authentication', 'limited_time_offer']"/>
+                            <!-- Footer -->
+                            <group>
+                                <field name="footer"
+                                    placeholder="Optional footer text"
+                                    invisible="template_type in ['authentication', 'limited_time_offer']" nolabel="1"  readonly="state == 'approved'"/>
+                            </group>
+
+                            <!-- Authentication fields -->
+                            <group invisible="template_type != 'authentication'" readonly="state == 'approved'">
+                                <field name="auth_otp_type" />
+                                <field name="auth_code_expiry_minutes" />
+                                <field name="auth_add_security_text" />
+                                <field name="body" placeholder="Your verification code is {{1}}" />
+                            </group>
+
+                            <!-- LTO fields -->
+                            <group invisible="template_type != 'limited_time_offer'" readonly="state == 'approved'">
+                                <field name="lto_text" />
+                                <field name="lto_has_expiration" />
+                                <field name="lto_expiration_time" invisible="not lto_has_expiration"/>
+                            </group>
+
+
+                            <!-- Right: live preview -->
+
+                        </div>
+                        <div class="wa-form-preview">
+                            <widget name="wa_template_preview" />
+                        </div>
+                    </div>
+                    <notebook>
+                        <page string="Carousel" name="carousel"
+                            invisible="template_type != 'carousel'">
+                            <field name="carousel_card_ids" readonly="state == 'approved'">
+                                <list>
+                                    <field name="sequence" widget="handle" />
+                                    <field name="header_attachment_ids" widget="many2many_binary" string="Attachment" />
+                                    <field name="body" />
+                                    <field name="button_ids" column_invisible="True">
+                                        <list>
+                                            <field name="type"/>
+                                            <field name="text"/>
+                                            <field name="url"/>
+                                            <field name="phone_number"/>
+                                            <!-- <field name="position"/> -->
+                                            <field name="sequence"/>
+                                        </list>
+                                    </field>
+                                    <field name="variable_ids" column_invisible="True">
+                                        <list>
+                                            <!-- <field name="position"/> -->
+                                            <field name="sample_value"/>
+                                        </list>
+                                    </field>
+                                </list>
+                            </field>
+                            <button
+                                name="%(dev_whatsapp_integration.action_wa_template_add_variable_wizard)d"
+                                string="Insert URL Button Variable"
+                                type="action"
+                                class="btn-link btn-sm"
+                                icon="fa-plus-circle"
+                                invisible="not model_id or state == 'approved'"
+                                context="{'default_template_id': id, 'default_component': 'button'}"/>
+                        </page>
+                        <page string="Buttons" name="buttons"
+                            invisible="template_type == 'carousel'">
+                            <field name="button_ids" readonly="state == 'approved'"/>
+                            <button
+                                name="%(dev_whatsapp_integration.action_wa_template_add_variable_wizard)d"
+                                string="Insert URL Button Variable"
+                                type="action"
+                                class="btn-link btn-sm"
+                                icon="fa-plus-circle"
+                                invisible="not model_id or state == 'approved'"
+                                context="{'default_template_id': id, 'default_component': 'button'}"/>
+                        </page>
+                        <page string="Variables" name="variables">
+                            <field name="variable_ids">
+                                <list editable="bottom">
+                                    <field name="field_id"
+                                        domain="[('model_id', '=', parent.model_id)]" />
+                                    <field name="component" />
+                                    <field name="button_id" optional="show"
+                                        readonly="component != 'button'"
+                                        domain="[('template_id', '=', parent.id), ('type', '=', 'url')]" />
+                                    <field name="position" />
+                                    <field name="placeholder_display" string="Placeholder"
+                                        readonly="1" />
+                                    
+                                    <!-- <field name="label" /> -->
+                                    
+                                    <field name="sample_value" />
+                                    <!-- <field name="default_value" /> -->
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Statistics" name="stats"
+                            invisible="state == 'draft'">
+                            <group>
+                                <group>
+                                    <field name="total_sent" />
+                                    <field name="total_delivered" />
+                                    <field name="total_read" />
+                                </group>
+                            </group>
+                            <group string="Rejection Details"
+                                invisible="state != 'rejected'">
+                                <field name="reject_reason" nolabel="1" />
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter />
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       List View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_template_view_list" model="ir.ui.view">
+        <field name="name">wa.template.list</field>
+        <field name="model">wa.template</field>
+        <field name="arch" type="xml">
+            <list string="WhatsApp Templates"
+                decoration-success="state == 'approved'"
+                decoration-danger="state == 'rejected'"
+                decoration-muted="state in ('disabled', 'archived')"
+                decoration-warning="state in ('paused', 'flagged')">
+                <field name="name" />
+                <field name="category" />
+                <field name="language" />
+                <field name="state"
+                    widget="badge"
+                    decoration-success="state == 'approved'"
+                    decoration-info="state in ('draft', 'pending')"
+                    decoration-danger="state == 'rejected'"
+                    decoration-warning="state in ('paused', 'flagged')" />
+                <field name="account_id" />
+                <field name="quality_score" widget="badge"
+                    decoration-success="quality_score == 'high'"
+                    decoration-warning="quality_score == 'medium'"
+                    decoration-danger="quality_score == 'low'" />
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       Search View                                  -->
+    <!-- ================================================================== -->
+    <record id="wa_template_view_search" model="ir.ui.view">
+        <field name="name">wa.template.search</field>
+        <field name="model">wa.template</field>
+        <field name="arch" type="xml">
+            <search string="Search Templates">
+                <field name="name" />
+                <field name="account_id" />
+                <separator />
+                <filter name="filter_draft"
+                    string="Draft"
+                    domain="[('state', '=', 'draft')]" />
+                <filter name="filter_pending"
+                    string="Pending"
+                    domain="[('state', '=', 'pending')]" />
+                <filter name="filter_approved"
+                    string="Approved"
+                    domain="[('state', '=', 'approved')]" />
+                <filter name="filter_rejected"
+                    string="Rejected"
+                    domain="[('state', '=', 'rejected')]" />
+                <separator />
+                <filter name="filter_marketing"
+                    string="Marketing"
+                    domain="[('category', '=', 'marketing')]" />
+                <filter name="filter_utility"
+                    string="Utility"
+                    domain="[('category', '=', 'utility')]" />
+                <filter name="filter_authentication"
+                    string="Authentication"
+                    domain="[('category', '=', 'authentication')]" />
+                <separator />
+                <filter name="filter_standard"
+                    string="Standard"
+                    domain="[('template_type', '=', 'standard')]" />
+                <filter name="filter_carousel"
+                    string="Carousel"
+                    domain="[('template_type', '=', 'carousel')]" />
+                <filter name="filter_lto"
+                    string="Limited Time Offer"
+                    domain="[('template_type', '=', 'limited_time_offer')]" />
+                <filter name="filter_auth_type"
+                    string="Authentication Type"
+                    domain="[('template_type', '=', 'authentication')]" />
+                <separator />
+                <group>
+                    <filter name="groupby_account"
+                        string="Account"
+                        context="{'group_by': 'account_id'}" />
+                    <filter name="groupby_state"
+                        string="State"
+                        context="{'group_by': 'state'}" />
+                    <filter name="groupby_category"
+                        string="Category"
+                        context="{'group_by': 'category'}" />
+                </group>
+            </search>
+        </field>
+    </record>
+
+</odoo>

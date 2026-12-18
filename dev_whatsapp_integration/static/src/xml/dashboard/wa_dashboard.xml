@@ -1,0 +1,423 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="dev_whatsapp_integration.WaDashboard">
+        <div class="wa-dashboard d-flex flex-column h-100 overflow-hidden">
+
+            <!-- ═══ HEADER ═══ -->
+            <div class="wa-dashboard-header">
+                <div class="wa-header-left">
+                    <div class="wa-header-icon">
+                        <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 2C6.477 2 2 6.477 2 12c0 1.89.525 3.66 1.438 5.168L2 22l4.832-1.438A9.955 9.955 0 0012 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm0 18a8 8 0 01-4.243-1.214l-.252-.157-2.625.78.78-2.625-.157-.252A8 8 0 1112 20z"/></svg>
+                    </div>
+                    <div class="wa-header-title-group">
+                        <h2 class="wa-dashboard-title">WhatsApp Analytics</h2>
+                        <p class="wa-dashboard-subtitle">Monitor your messaging performance</p>
+                    </div>
+                </div>
+                <div class="wa-dashboard-filters">
+                    <div class="wa-date-filter d-flex align-items-center gap-2">
+                        <input type="date" class="form-control wa-date-input" t-model="state.dateFrom"/>
+                        <span class="wa-date-separator">to</span>
+                        <input type="date" class="form-control wa-date-input" t-model="state.dateTo"/>
+                        <button class="btn btn-primary wa-filter-apply" t-on-click="onApplyFilter">Apply</button>
+                    </div>
+                    <select class="form-select wa-filter-select" t-on-change="onAccountChange">
+                        <option value="">All Accounts</option>
+                        <t t-foreach="state.accounts" t-as="account" t-key="account.id">
+                            <option t-att-value="account.id" t-att-selected="state.accountId === account.id ? 'selected' : undefined">
+                                <t t-esc="account.name"/>
+                            </option>
+                        </t>
+                    </select>
+                </div>
+            </div>
+
+            <!-- ═══ TABS ═══ -->
+            <div class="wa-tab-bar">
+                <div t-att-class="'wa-tab' + (state.activeTab === 'overview' ? ' active' : '')"
+                     t-on-click="() => this.switchTab('overview')">Overview</div>
+                <div t-att-class="'wa-tab' + (state.activeTab === 'campaigns' ? ' active' : '')"
+                     t-on-click="() => this.switchTab('campaigns')">Campaigns</div>
+                <div t-att-class="'wa-tab' + (state.activeTab === 'templates' ? ' active' : '')"
+                     t-on-click="() => this.switchTab('templates')">Templates</div>
+            </div>
+
+            <!-- ═══ BODY ═══ -->
+            <div class="wa-dashboard-body flex-grow-1 overflow-auto">
+
+                <div t-if="state.loading" class="wa-dashboard-loading">
+                    <div class="spinner-border" role="status"><span class="visually-hidden">Loading...</span></div>
+                </div>
+
+                <div t-if="!state.loading">
+
+                    <!-- ══════════════════════════════════════════════════ -->
+                    <!--  OVERVIEW TAB — Bento Grid                        -->
+                    <!-- ══════════════════════════════════════════════════ -->
+                    <div t-if="state.activeTab === 'overview'" class="wa-bento wa-bento-overview">
+
+                        <!-- Row 1: KPI Cards — 5 across (each ~2.4 cols, we use mixed spans) -->
+                        <div class="wa-card wa-card-clickable span-2 wa-kpi wa-kpi-sent"
+                             t-on-click="() => this.onTileClick('wa.message', [['direction', '=', 'outbound'], ['status', 'in', ['sent', 'delivered', 'read']]])">
+                            <div class="wa-kpi-header">
+                                <div class="wa-kpi-label">Sent</div>
+                                <div class="wa-kpi-icon"><i class="fa fa-paper-plane"/></div>
+                            </div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.tiles.total_sent)"/></div>
+                        </div>
+
+                        <div class="wa-card wa-card-clickable span-3 wa-kpi wa-kpi-delivered"
+                             t-on-click="() => this.onTileClick('wa.message', [['direction', '=', 'outbound'], ['status', 'in', ['delivered', 'read']]])">
+                            <div class="wa-kpi-header">
+                                <div class="wa-kpi-label">Delivered</div>
+                                <div class="wa-kpi-icon"><i class="fa fa-check-circle"/></div>
+                            </div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.tiles.total_delivered)"/></div>
+                            <div class="wa-kpi-footer">
+                                <span class="wa-kpi-rate wa-kpi-rate-green"><t t-esc="pct(state.tiles.delivery_rate)"/></span>
+                            </div>
+                        </div>
+
+                        <div class="wa-card wa-card-clickable span-3 wa-kpi wa-kpi-read"
+                             t-on-click="() => this.onTileClick('wa.message', [['direction', '=', 'outbound'], ['status', '=', 'read']])">
+                            <div class="wa-kpi-header">
+                                <div class="wa-kpi-label">Read</div>
+                                <div class="wa-kpi-icon"><i class="fa fa-eye"/></div>
+                            </div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.tiles.total_read)"/></div>
+                            <div class="wa-kpi-footer">
+                                <span class="wa-kpi-rate wa-kpi-rate-blue"><t t-esc="pct(state.tiles.read_rate)"/></span>
+                            </div>
+                        </div>
+
+                        <div class="wa-card wa-card-clickable span-2 wa-kpi wa-kpi-failed"
+                             t-on-click="() => this.onTileClick('wa.message', [['direction', '=', 'outbound'], ['status', '=', 'failed']])">
+                            <div class="wa-kpi-header">
+                                <div class="wa-kpi-label">Failed</div>
+                                <div class="wa-kpi-icon"><i class="fa fa-times-circle"/></div>
+                            </div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.tiles.total_failed)"/></div>
+                        </div>
+
+                        <div class="wa-card wa-card-clickable span-2 wa-kpi wa-kpi-campaigns"
+                             t-on-click="() => this.onTileClick('wa.campaign', [['state', 'in', ['sending', 'scheduled']]])">
+                            <div class="wa-kpi-header">
+                                <div class="wa-kpi-label">Active Campaigns</div>
+                                <div class="wa-kpi-icon"><i class="fa fa-bullhorn"/></div>
+                            </div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.tiles.active_campaigns)"/></div>
+                        </div>
+
+                        <!-- Row 2: Volume area chart (wide) + Delivery health rings (narrow) -->
+                        <div class="wa-card span-8 wa-chart-wrap">
+                            <div class="wa-chart-title">Message Trend</div>
+                            <div class="wa-chart-canvas-wrap"><canvas t-ref="volumeChart"/></div>
+                        </div>
+
+                        <div class="wa-card span-4 wa-rings-card">
+                            <div class="wa-rings-title">Delivery Health</div>
+                            <div class="wa-rings-grid">
+                                <div class="wa-ring-item">
+                                    <svg class="wa-ring-svg" viewBox="0 0 120 120">
+                                        <circle cx="60" cy="60" r="52" fill="none" stroke="#F0F2F5" stroke-width="10"/>
+                                        <circle cx="60" cy="60" r="52" fill="none" stroke="#25D366" stroke-width="10"
+                                                stroke-linecap="round" stroke-dasharray="326.73"
+                                                t-attf-stroke-dashoffset="{{ 326.73 - (326.73 * (state.tiles.delivery_rate || 0) / 100) }}"
+                                                transform="rotate(-90 60 60)"/>
+                                        <text x="60" y="55" text-anchor="middle" class="wa-ring-val"><t t-esc="pct(state.tiles.delivery_rate)"/></text>
+                                        <text x="60" y="72" text-anchor="middle" class="wa-ring-label">Delivered</text>
+                                    </svg>
+                                </div>
+                                <div class="wa-ring-item">
+                                    <svg class="wa-ring-svg" viewBox="0 0 120 120">
+                                        <circle cx="60" cy="60" r="52" fill="none" stroke="#F0F2F5" stroke-width="10"/>
+                                        <circle cx="60" cy="60" r="52" fill="none" stroke="#34B7F1" stroke-width="10"
+                                                stroke-linecap="round" stroke-dasharray="326.73"
+                                                t-attf-stroke-dashoffset="{{ 326.73 - (326.73 * (state.tiles.read_rate || 0) / 100) }}"
+                                                transform="rotate(-90 60 60)"/>
+                                        <text x="60" y="55" text-anchor="middle" class="wa-ring-val"><t t-esc="pct(state.tiles.read_rate)"/></text>
+                                        <text x="60" y="72" text-anchor="middle" class="wa-ring-label">Read</text>
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="wa-rings-legend">
+                                <div class="wa-rings-legend-item">
+                                    <span class="wa-rings-dot" style="background:#25D366;"/> <t t-esc="fmt(state.tiles.total_delivered)"/> delivered
+                                </div>
+                                <div class="wa-rings-legend-item">
+                                    <span class="wa-rings-dot" style="background:#34B7F1;"/> <t t-esc="fmt(state.tiles.total_read)"/> read
+                                </div>
+                                <div class="wa-rings-legend-item">
+                                    <span class="wa-rings-dot" style="background:#E74C3C;"/> <t t-esc="fmt(state.tiles.total_failed)"/> failed
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Conversations card + Message Breakdown card -->
+                        <div class="wa-card span-5 wa-stat-wrap">
+                            <div class="wa-stat-title">Conversations</div>
+                            <div class="wa-stat-list-row">
+                                <span class="wa-stat-list-label">Total Conversations</span>
+                                <span class="wa-stat-list-value"><t t-esc="fmt(state.conversations.total)"/></span>
+                            </div>
+                            <div class="wa-stat-list-row">
+                                <span class="wa-stat-list-label">Active (24h Window)</span>
+                                <span class="wa-stat-list-value wa-stat-list-value-green"><t t-esc="fmt(state.conversations.active)"/></span>
+                            </div>
+                            <div class="wa-stat-list-row">
+                                <span class="wa-stat-list-label">New This Period</span>
+                                <span class="wa-stat-list-value"><t t-esc="fmt(state.conversations.new_period)"/></span>
+                            </div>
+                            <div class="wa-stat-list-row">
+                                <span class="wa-stat-list-label">Avg Messages / Conv</span>
+                                <span class="wa-stat-list-value"><t t-esc="state.conversations.avg_messages"/></span>
+                            </div>
+                        </div>
+
+                        <div class="wa-card span-7 wa-breakdown-wrap">
+                            <div class="wa-breakdown-title">Message Breakdown</div>
+                            <!-- Stacked bar overview -->
+                            <div class="wa-breakdown-stacked">
+                                <div class="wa-breakdown-stacked-seg" t-attf-style="width:{{ state.messageBreakdown.outbound_pct }}%;background:#075E54;" t-att-title="'Outbound ' + pct(state.messageBreakdown.outbound_pct)"/>
+                                <div class="wa-breakdown-stacked-seg" t-attf-style="width:{{ state.messageBreakdown.inbound_pct }}%;background:#34B7F1;" t-att-title="'Inbound ' + pct(state.messageBreakdown.inbound_pct)"/>
+                            </div>
+                            <!-- Mini cards grid -->
+                            <div class="wa-breakdown-grid">
+                                <div class="wa-breakdown-item">
+                                    <div class="wa-breakdown-item-dot" style="background:#075E54;"/>
+                                    <div class="wa-breakdown-item-body">
+                                        <div class="wa-breakdown-item-label">Outbound</div>
+                                        <div class="wa-breakdown-item-row">
+                                            <span class="wa-breakdown-item-count"><t t-esc="fmt(state.messageBreakdown.outbound)"/></span>
+                                            <span class="wa-breakdown-item-pct"><t t-esc="pct(state.messageBreakdown.outbound_pct)"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="wa-breakdown-item">
+                                    <div class="wa-breakdown-item-dot" style="background:#34B7F1;"/>
+                                    <div class="wa-breakdown-item-body">
+                                        <div class="wa-breakdown-item-label">Inbound</div>
+                                        <div class="wa-breakdown-item-row">
+                                            <span class="wa-breakdown-item-count"><t t-esc="fmt(state.messageBreakdown.inbound)"/></span>
+                                            <span class="wa-breakdown-item-pct"><t t-esc="pct(state.messageBreakdown.inbound_pct)"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="wa-breakdown-item">
+                                    <div class="wa-breakdown-item-dot" style="background:#8B5CF6;"/>
+                                    <div class="wa-breakdown-item-body">
+                                        <div class="wa-breakdown-item-label">Template</div>
+                                        <div class="wa-breakdown-item-row">
+                                            <span class="wa-breakdown-item-count"><t t-esc="fmt(state.messageBreakdown.template)"/></span>
+                                            <span class="wa-breakdown-item-pct"><t t-esc="pct(state.messageBreakdown.template_pct)"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="wa-breakdown-item">
+                                    <div class="wa-breakdown-item-dot" style="background:#25D366;"/>
+                                    <div class="wa-breakdown-item-body">
+                                        <div class="wa-breakdown-item-label">Session</div>
+                                        <div class="wa-breakdown-item-row">
+                                            <span class="wa-breakdown-item-count"><t t-esc="fmt(state.messageBreakdown.freeform)"/></span>
+                                            <span class="wa-breakdown-item-pct"><t t-esc="pct(state.messageBreakdown.freeform_pct)"/></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Row 4: Recent failures -->
+                        <div t-if="state.recentFailures.length" class="wa-card span-12 wa-tbl-wrap">
+                            <div class="wa-tbl-title">Recent Failures</div>
+                            <div class="table-responsive">
+                                <table class="wa-tbl">
+                                    <thead><tr>
+                                        <th>Date</th><th>Phone</th><th>Template</th><th>Error Code</th><th>Error</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        <t t-foreach="state.recentFailures" t-as="f" t-key="f.id">
+                                            <tr class="wa-row-click" t-on-click="() => this.openRecord('wa.message', f.id)">
+                                                <td><t t-esc="f.date"/></td>
+                                                <td><t t-esc="f.phone"/></td>
+                                                <td><t t-esc="f.template_name || 'Session'"/></td>
+                                                <td><span class="wa-badge wa-badge-failed"><span class="wa-badge-dot"/><t t-esc="f.error_code || '-'"/></span></td>
+                                                <td class="text-truncate" style="max-width:280px;"><t t-esc="f.error_message || '-'"/></td>
+                                            </tr>
+                                        </t>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ══════════════════════════════════════════════════ -->
+                    <!--  CAMPAIGNS TAB                                    -->
+                    <!-- ══════════════════════════════════════════════════ -->
+                    <div t-if="state.activeTab === 'campaigns'" class="wa-bento wa-bento-overview">
+
+                        <div class="wa-card span-3 wa-kpi wa-kpi-total">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Total Campaigns</div><div class="wa-kpi-icon"><i class="fa fa-bullhorn"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.campaignSummary.total_campaigns)"/></div>
+                        </div>
+                        <div class="wa-card span-3 wa-kpi wa-kpi-recipients">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Total Recipients</div><div class="wa-kpi-icon"><i class="fa fa-users"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.campaignSummary.total_recipients)"/></div>
+                        </div>
+                        <div class="wa-card span-3 wa-kpi wa-kpi-delivered">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Avg Delivery Rate</div><div class="wa-kpi-icon"><i class="fa fa-check-circle"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="pct(state.campaignSummary.avg_delivery_rate)"/></div>
+                        </div>
+                        <div class="wa-card span-3 wa-kpi wa-kpi-read">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Avg Read Rate</div><div class="wa-kpi-icon"><i class="fa fa-eye"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="pct(state.campaignSummary.avg_read_rate)"/></div>
+                        </div>
+
+                        <!-- Campaign Comparison — visual cards -->
+                        <t t-if="state.campaigns.length">
+                            <div class="wa-card span-12 wa-cmp-wrap">
+                                <div class="wa-cmp-title">Campaign Comparison</div>
+                                <div class="wa-cmp-legend">
+                                    <span class="wa-cmp-legend-item"><span class="wa-rings-dot" style="background:#25D366;"/> Delivered</span>
+                                    <span class="wa-cmp-legend-item"><span class="wa-rings-dot" style="background:#34B7F1;"/> Read</span>
+                                    <span class="wa-cmp-legend-item"><span class="wa-rings-dot" style="background:#E74C3C;"/> Failed</span>
+                                </div>
+                                <div class="wa-cmp-list">
+                                    <t t-foreach="state.campaigns.slice(0, 8)" t-as="c" t-key="c.id">
+                                        <div class="wa-cmp-row wa-row-click" t-on-click="() => this.openRecord('wa.campaign', c.id)">
+                                            <div class="wa-cmp-row-head">
+                                                <div class="wa-cmp-row-name">
+                                                    <strong><t t-esc="c.name"/></strong>
+                                                    <span t-att-class="'wa-badge wa-badge-' + c.state" style="margin-left:8px;"><span class="wa-badge-dot"/><t t-esc="c.state"/></span>
+                                                </div>
+                                                <div class="wa-cmp-row-stats">
+                                                    <span class="wa-cmp-stat"><t t-esc="fmt(c.sent_count)"/> sent</span>
+                                                    <span class="wa-cmp-stat wa-cmp-stat-green"><t t-esc="pct(c.delivery_rate)"/> delivery</span>
+                                                    <span class="wa-cmp-stat wa-cmp-stat-blue"><t t-esc="pct(c.read_rate)"/> read</span>
+                                                </div>
+                                            </div>
+                                            <div class="wa-cmp-bar">
+                                                <div class="wa-cmp-bar-seg" t-attf-style="width:{{ c.sent_count ? (c.delivered_count / c.sent_count * 100) : 0 }}%;background:#25D366;"/>
+                                                <div class="wa-cmp-bar-seg" t-attf-style="width:{{ c.sent_count ? (c.read_count / c.sent_count * 100) : 0 }}%;background:#34B7F1;"/>
+                                                <div class="wa-cmp-bar-seg" t-attf-style="width:{{ c.sent_count ? (c.failed_count / c.sent_count * 100) : 0 }}%;background:#E74C3C;"/>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </div>
+                            </div>
+                        </t>
+
+                        <div class="wa-card span-12 wa-tbl-wrap">
+                            <div class="wa-tbl-title">Campaign Performance</div>
+                            <div class="table-responsive">
+                                <table class="wa-tbl">
+                                    <thead><tr>
+                                        <th>Campaign</th><th>Status</th><th>Template</th>
+                                        <th class="text-end">Target</th><th class="text-end">Sent</th>
+                                        <th class="text-end">Delivered</th><th class="text-end">Read</th>
+                                        <th class="text-end">Failed</th><th class="text-end">Delivery %</th><th class="text-end">Read %</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        <t t-foreach="state.campaigns" t-as="c" t-key="c.id">
+                                            <tr class="wa-row-click" t-on-click="() => this.openRecord('wa.campaign', c.id)">
+                                                <td><strong><t t-esc="c.name"/></strong></td>
+                                                <td><span t-att-class="'wa-badge wa-badge-' + c.state"><span class="wa-badge-dot"/><t t-esc="c.state"/></span></td>
+                                                <td><t t-esc="c.template_name"/></td>
+                                                <td class="text-end"><t t-esc="fmt(c.recipient_count)"/></td>
+                                                <td class="text-end"><t t-esc="fmt(c.sent_count)"/></td>
+                                                <td class="text-end"><t t-esc="fmt(c.delivered_count)"/></td>
+                                                <td class="text-end"><t t-esc="fmt(c.read_count)"/></td>
+                                                <td class="text-end"><t t-esc="fmt(c.failed_count)"/></td>
+                                                <td class="text-end"><t t-esc="pct(c.delivery_rate)"/></td>
+                                                <td class="text-end"><t t-esc="pct(c.read_rate)"/></td>
+                                            </tr>
+                                        </t>
+                                        <tr t-if="!state.campaigns.length"><td colspan="10" class="wa-empty">No campaigns in this period</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ══════════════════════════════════════════════════ -->
+                    <!--  TEMPLATES TAB                                    -->
+                    <!-- ══════════════════════════════════════════════════ -->
+                    <div t-if="state.activeTab === 'templates'" class="wa-bento wa-bento-overview">
+
+                        <div class="wa-card span-3 wa-kpi wa-kpi-total">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Total Templates</div><div class="wa-kpi-icon"><i class="fa fa-file-text-o"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.templateSummary.total)"/></div>
+                        </div>
+                        <div class="wa-card span-3 wa-kpi wa-kpi-approved">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Approved</div><div class="wa-kpi-icon"><i class="fa fa-check"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.templateSummary.approved)"/></div>
+                        </div>
+                        <div class="wa-card span-3 wa-kpi wa-kpi-pending">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Pending / Rejected</div><div class="wa-kpi-icon"><i class="fa fa-clock-o"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.templateSummary.pending_rejected)"/></div>
+                        </div>
+                        <div class="wa-card span-3 wa-kpi wa-kpi-sent">
+                            <div class="wa-kpi-header"><div class="wa-kpi-label">Total Usage</div><div class="wa-kpi-icon"><i class="fa fa-bar-chart"/></div></div>
+                            <div class="wa-kpi-value"><t t-esc="fmt(state.templateSummary.total_usage)"/></div>
+                        </div>
+
+                        <!-- Category Performance — compact inline cards -->
+                        <t t-if="state.categoryPerformance.length">
+                            <t t-foreach="state.categoryPerformance" t-as="cat" t-key="cat.category">
+                                <div class="wa-card span-4 wa-catcard">
+                                    <span t-att-class="'wa-badge wa-badge-' + cat.category" style="margin-bottom:12px;"><t t-esc="cat.category"/></span>
+                                    <div class="wa-catcard-metrics">
+                                        <div class="wa-catcard-metric">
+                                            <div class="wa-catcard-metric-val"><t t-esc="fmt(cat.total_sent)"/></div>
+                                            <div class="wa-catcard-metric-label">Sent</div>
+                                        </div>
+                                        <div class="wa-catcard-divider"/>
+                                        <div class="wa-catcard-metric">
+                                            <div class="wa-catcard-metric-val" style="color:#1B9E4B;"><t t-esc="pct(cat.avg_delivery_rate)"/></div>
+                                            <div class="wa-catcard-metric-label">Delivery</div>
+                                        </div>
+                                        <div class="wa-catcard-divider"/>
+                                        <div class="wa-catcard-metric">
+                                            <div class="wa-catcard-metric-val" style="color:#1A8FCE;"><t t-esc="pct(cat.avg_read_rate)"/></div>
+                                            <div class="wa-catcard-metric-label">Read</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </t>
+                        </t>
+
+                        <div class="wa-card span-12 wa-tbl-wrap">
+                            <div class="wa-tbl-title">Template Performance</div>
+                            <div class="table-responsive">
+                                <table class="wa-tbl">
+                                    <thead><tr>
+                                        <th>Template</th><th>Category</th><th>Language</th><th>Quality</th>
+                                        <th class="text-end">Sent</th><th class="text-end">Delivered</th>
+                                        <th class="text-end">Read</th><th class="text-end">Delivery %</th><th class="text-end">Read %</th>
+                                    </tr></thead>
+                                    <tbody>
+                                        <t t-foreach="state.templates" t-as="tpl" t-key="tpl.id">
+                                            <tr class="wa-row-click" t-on-click="() => this.openRecord('wa.template', tpl.id)">
+                                                <td><strong><t t-esc="tpl.name"/></strong></td>
+                                                <td><span t-att-class="'wa-badge wa-badge-' + tpl.category"><t t-esc="tpl.category"/></span></td>
+                                                <td><t t-esc="tpl.language"/></td>
+                                                <td><span t-att-class="'wa-badge wa-quality-' + (tpl.quality || 'unknown')"><t t-esc="tpl.quality || 'N/A'"/></span></td>
+                                                <td class="text-end"><t t-esc="fmt(tpl.total_sent)"/></td>
+                                                <td class="text-end"><t t-esc="fmt(tpl.total_delivered)"/></td>
+                                                <td class="text-end"><t t-esc="fmt(tpl.total_read)"/></td>
+                                                <td class="text-end"><t t-esc="pct(tpl.delivery_rate)"/></td>
+                                                <td class="text-end"><t t-esc="pct(tpl.read_rate)"/></td>
+                                            </tr>
+                                        </t>
+                                        <tr t-if="!state.templates.length"><td colspan="9" class="wa-empty">No templates</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-inherit="mail.DiscussContent" t-inherit-mode="extension">
+        <!--
+            For WhatsApp channels: replace the AutoresizeInput (thread name) with
+            a flex-column sub-wrapper containing the name + the 24h window timer.
+            The outer row div is LEFT UNTOUCHED so the ActionList stays on the right.
+        -->
+        <xpath expr="//AutoresizeInput[contains(@className, 'o-mail-DiscussContent-threadName')]" position="replace">
+            <!-- WhatsApp: name stacked above the window timer -->
+            <t t-if="thread and (thread.channel_type === 'whatsapp' or thread.type === 'whatsapp')">
+                <div class="d-flex flex-column align-items-start flex-grow-1">
+                    <AutoresizeInput
+                        className="'o-mail-DiscussContent-threadName fw-bold flex-shrink-1 py-0 fs-4'"
+                        enabled="thread.is_editable or thread.channel_type === 'chat'"
+                        onValidate.bind="renameThread"
+                        value="thread.displayName || ''"
+                    />
+                    <div class="wa-header-window-info d-flex align-items-center gap-1 mt-1">
+                        <span t-att-class="thread.wa_window_open ? 'wa-header-dot wa-header-dot-open' : 'wa-header-dot wa-header-dot-closed'"/>
+                        <span t-if="thread.wa_window_open" class="wa-header-window-text text-success">
+                            <i class="fa fa-clock-o me-1"/>
+                            <t t-esc="this.getWaWindowRemaining?.(thread) || ''"/>
+                        </span>
+                        <span t-else="" class="wa-header-window-text text-muted">
+                            <i class="fa fa-clock-o me-1"/>Window expired
+                        </span>
+                    </div>
+                </div>
+            </t>
+            <!-- Non-WhatsApp: original name input unchanged -->
+            <AutoresizeInput t-else=""
+                className="'o-mail-DiscussContent-threadName fw-bold flex-shrink-1 py-0 fs-4'"
+                enabled="thread.is_editable or thread.channel_type === 'chat'"
+                onValidate.bind="renameThread"
+                value="thread.displayName || ''"
+            />
+        </xpath>
+    </t>
+
+</templates>

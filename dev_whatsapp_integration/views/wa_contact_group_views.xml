@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================== -->
+    <!--                       Kanban View                                  -->
+    <!-- ================================================================== -->
+    <record id="wa_contact_group_view_kanban" model="ir.ui.view">
+        <field name="name">wa.contact.group.kanban</field>
+        <field name="model">wa.contact.group</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile" highlight_color="color">
+            
+                <field name="name"/>
+                <field name="description"/>
+                <field name="contact_count"/>
+                <templates>
+                    <t t-name="menu">
+                            <field name="color" widget="kanban_color_picker"/>
+                        </t>
+                    <t t-name="card">
+                        <div class="d-flex flex-column h-100 justify-content-between p-2" style="min-height: 80px;">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong class="fs-5">
+                                    <field name="name"/>
+                                </strong>
+                                <span class="badge rounded-pill text-bg-info">
+                                    <i class="fa fa-users me-1"/>
+                                    <field name="contact_count"/>
+                                </span>
+                            </div>
+                            <div class="text-muted" t-if="record.description.raw_value">
+                                <field name="description"/>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       List View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_contact_group_view_list" model="ir.ui.view">
+        <field name="name">wa.contact.group.list</field>
+        <field name="model">wa.contact.group</field>
+        <field name="arch" type="xml">
+            <list string="Contact Groups">
+                <field name="name"/>
+                <field name="contact_count"/>
+                <field name="description"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       Form View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_contact_group_view_form" model="ir.ui.view">
+        <field name="name">wa.contact.group.form</field>
+        <field name="model">wa.contact.group</field>
+        <field name="arch" type="xml">
+            <form string="Contact Group">
+                <header>
+                    <button name="action_import_excel" string="Import Excel/CSV" type="object" class="oe_highlight" invisible="not excel_file"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button class="oe_stat_button"
+                                icon="fa-address-book"
+                                type="action"
+                                name="%(dev_whatsapp_integration.action_wa_contact)d"
+                                context="{'search_default_group_id': id}">
+                            <field name="contact_count" string="Contacts"
+                                   widget="statinfo"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon"
+                            title="Archived"
+                            bg_color="text-bg-danger"
+                            invisible="active"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name" placeholder="e.g. VIP Customers"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="description" placeholder="Optional group description"/>
+                        </group>
+                        <group>
+                            <field name="excel_file" filename="excel_file_name"/>
+                            <field name="excel_file_name" invisible="1"/>
+                            <div colspan="2" class="alert alert-info p-2 mt-2 mb-2" role="alert" style="font-size: 0.85rem; border-left: 4px solid #0dcaf0;" invisible="not excel_file">
+                                <i class="fa fa-info-circle me-1 text-info"/>
+                                <strong>Import Tip:</strong> Expected file columns are: <b>Name</b>, <b>Phone</b>, and <b>Email</b>.
+                            </div>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Contacts" name="contacts">
+                            <field name="contact_ids">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="phone"/>
+                                    <field name="email" optional="show"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       Search View                                  -->
+    <!-- ================================================================== -->
+    <record id="wa_contact_group_view_search" model="ir.ui.view">
+        <field name="name">wa.contact.group.search</field>
+        <field name="model">wa.contact.group</field>
+        <field name="arch" type="xml">
+            <search string="Search Groups">
+                <field name="name"/>
+                <separator/>
+                <filter name="filter_active"
+                        string="Active"
+                        domain="[('active', '=', True)]"/>
+                <filter name="filter_archived"
+                        string="Archived"
+                        domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+</odoo>

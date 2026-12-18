@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_lead_view_form_inherit_wp" model="ir.ui.view">
+        <field name="name">crm.lead.view.form.inherit.wp</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_schedule_meeting']" position="after">
+                <button name="action_open_wa_chat" type="object" class="oe_stat_button" icon="fa-whatsapp">
+                    <div class="o_stat_info"><span class="o_stat_text">View chat</span></div>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>

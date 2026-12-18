@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================== -->
+    <!--                       Form View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_template_button_view_form" model="ir.ui.view">
+        <field name="name">wa.template.button.form</field>
+        <field name="model">wa.template.button</field>
+        <field name="arch" type="xml">
+            <form string="Add Button">
+                <sheet>
+                    <group>
+                        <field name="template_id" invisible="1"/>
+                        <field name="type" widget="radio" options="{'horizontal': True}"/>
+                        <field name="text" placeholder="e.g. Visit Store"/>
+                        <field name="url"
+                               placeholder="https://example.com"
+                               invisible="type != 'url'"/>
+                        <field name="phone_number"
+                               placeholder="+1234567890"
+                               invisible="type != 'phone_number'"/>
+                        <field name="copy_code_example"
+                               placeholder="e.g. SAVE20"
+                               invisible="type != 'copy_code'"/>
+                        <field name="flow_id"
+                               invisible="type != 'flow'"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ================================================================== -->
+    <!--                       List View                                    -->
+    <!-- ================================================================== -->
+    <record id="wa_template_button_view_list" model="ir.ui.view">
+        <field name="name">wa.template.button.list</field>
+        <field name="model">wa.template.button</field>
+        <field name="arch" type="xml">
+            <list string="Buttons">
+                <field name="sequence" widget="handle" />
+                <field name="type" />
+                <field name="text" />
+                <field name="detail_display" string="Details" />
+            </list>
+        </field>
+    </record>
+
+</odoo>

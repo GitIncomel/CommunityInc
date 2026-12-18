@@ -1,0 +1,815 @@
+/* =============================================================================
+   WhatsApp Discuss Integration Styles
+   Odoo 19 – dev_whatsapp_integration
+   ============================================================================= */
+
+/* =============================================
+   Sidebar: WhatsApp Channel Section
+   ============================================= */
+
+.wa-sidebar-section {
+  margin-top: 8px;
+  border-top: 1px solid #e9ecef;
+  padding-top: 4px;
+}
+
+.wa-sidebar-header {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #495057;
+  transition: background 0.15s;
+  gap: 8px;
+}
+
+.wa-sidebar-header:hover {
+  background: #f8f9fa;
+}
+
+.wa-sidebar-caret {
+  width: 14px;
+  text-align: center;
+  color: #888;
+  font-size: 12px;
+}
+
+.wa-sidebar-icon {
+  color: #25d366;
+  font-size: 16px;
+}
+
+.wa-sidebar-title {
+  flex: 1;
+}
+
+.wa-sidebar-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 6px;
+}
+
+/* Channel list */
+.wa-sidebar-channels {
+  padding: 0;
+}
+
+.wa-sidebar-channel {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px 8px 38px;
+  cursor: pointer;
+  transition: background 0.15s;
+  gap: 10px;
+}
+
+.wa-sidebar-channel:hover {
+  background: #f0f2f4;
+}
+
+.wa-sidebar-channel-active {
+  background: #e8f5e9;
+}
+
+.wa-sidebar-channel-active:hover {
+  background: #c8e6c9;
+}
+
+/* Avatar */
+.wa-sidebar-channel-avatar {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.wa-sidebar-channel-avatar img {
+  display: block;
+}
+
+.wa-sidebar-channel-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Channel info */
+.wa-sidebar-channel-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-sidebar-channel-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1a1a1a;
+  line-height: 1.3;
+}
+
+.wa-sidebar-channel-preview {
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* Meta (status dot + unread badge) */
+.wa-sidebar-channel-meta {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wa-unread-badge {
+  font-size: 10px;
+  font-weight: 600;
+  min-width: 18px;
+  padding: 2px 5px;
+}
+
+/* Status dots */
+.wa-status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.wa-status-open {
+  background-color: #25d366;
+}
+
+.wa-status-closed {
+  background-color: #999;
+}
+
+/* =============================================
+   Header: 24-Hour Window Timer
+   ============================================= */
+
+.wa-header-window-info {
+  margin-top: 1px;
+  line-height: 1;
+}
+
+.wa-header-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.wa-header-dot-open {
+  background-color: #25d366;
+}
+
+.wa-header-dot-closed {
+  background-color: #999;
+}
+
+.wa-header-window-text {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* =============================================
+   Thread: 24-Hour Window Warning
+   ============================================= */
+
+.wa-window-warning {
+  display: none !important;
+}
+
+.wa-thread-warning-container {
+  padding: 16px;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.wa-thread-warning {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: #fff9e6;
+  border: 1px solid #ffe082;
+  border-radius: 12px;
+  max-width: 500px;
+  width: 100%;
+  color: #856404;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.wa-thread-warning-icon {
+  font-size: 16px;
+  color: #ff8f00;
+}
+
+.wa-thread-warning-content {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.wa-thread-warning-text {
+  line-height: 1.4;
+}
+
+.wa-thread-warning-btn {
+  font-weight: 600;
+  color: #0d6efd;
+  text-decoration: none;
+  padding: 0;
+  margin-left: 12px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.wa-thread-warning-btn:hover {
+  color: #0a58ca;
+  text-decoration: underline;
+}
+
+/* =============================================
+   Composer: Template Picker Button
+   ============================================= */
+
+.wa-template-btn {
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 4px;
+  padding: 4px 10px;
+  white-space: nowrap;
+  color: #075e54;
+}
+
+.wa-template-btn:hover {
+  background: #25d366;
+  border-color: #25d366;
+  color: #fff;
+}
+
+/* =============================================
+   Template Picker Dropdown (Composer)
+   ============================================= */
+
+.wa-template-picker {
+  position: absolute;
+  bottom: 100%;
+  left: 12px;
+  right: 12px;
+  max-height: 400px;
+  background: #ffffff;
+  border: 1px solid #dee2e6;
+  border-radius: 8px;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.12);
+  z-index: 1050;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.wa-template-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e9ecef;
+  background: #f8f9fa;
+}
+
+.wa-template-picker-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.wa-template-picker-search {
+  padding: 8px 14px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.wa-template-picker-search input {
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.wa-template-picker-search input:focus {
+  border-color: #25d366;
+  box-shadow: 0 0 0 0.2rem rgba(37, 211, 102, 0.15);
+}
+
+.wa-template-picker-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  font-size: 13px;
+  color: #666;
+}
+
+.wa-template-picker-list {
+  overflow-y: auto;
+  max-height: 300px;
+}
+
+.wa-template-picker-item {
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid #f5f5f5;
+  transition: background 0.15s;
+}
+
+.wa-template-picker-item:last-child {
+  border-bottom: none;
+}
+
+.wa-template-picker-item:hover {
+  background: #f0faf3;
+}
+
+.wa-template-picker-item-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.wa-template-picker-item-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.wa-template-picker-item-cat {
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.wa-template-picker-item-lang {
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+
+.wa-template-picker-item-body {
+  font-size: 12px;
+  color: #555;
+  line-height: 1.3;
+}
+
+.wa-template-picker-empty {
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+}
+
+/* =============================================
+   WhatsApp Status Indicators
+   ============================================= */
+
+.wa-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+
+.wa-status-indicator-online {
+  background: #d4edda;
+  color: #155724;
+}
+
+.wa-status-indicator-offline {
+  background: #f0f0f0;
+  color: #666;
+}
+
+.wa-status-indicator-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.wa-status-indicator-online .wa-status-indicator-dot {
+  background: #25d366;
+}
+
+.wa-status-indicator-offline .wa-status-indicator-dot {
+  background: #999;
+}
+
+/* =============================================
+   WhatsApp sidebar hover (legacy compat)
+   ============================================= */
+
+.o-mail-DiscussSidebar-wa .o-mail-DiscussSidebar-item:hover {
+  background-color: #e8f5e9;
+}
+
+.o-mail-DiscussSidebar-wa .o-mail-DiscussSidebar-categoryHeader {
+  color: #075e54;
+}
+
+/* =============================================================================
+   TEMPLATE PANEL — Right Sidebar (Discuss)
+   Matches the Odoo 19 WhatsApp reference design
+   ============================================================================= */
+
+/* ----- Search bar (List view) ----- */
+
+.wa-tpl-search-bar {
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.wa-tpl-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #adb5bd;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.wa-tpl-search-input {
+  border-radius: 20px !important;
+  background: #f5f6f7 !important;
+  border: 1px solid #e9ecef !important;
+  font-size: 13px;
+  height: 32px;
+}
+
+.wa-tpl-search-input:focus {
+  background: #fff !important;
+  border-color: #25d366 !important;
+  box-shadow: 0 0 0 0.15rem rgba(37, 211, 102, 0.18) !important;
+}
+
+/* ----- Template List ----- */
+
+.wa-tpl-list {
+  padding: 4px 0;
+}
+
+.wa-tpl-item {
+  padding: 10px 16px;
+  cursor: pointer;
+  border-bottom: 1px solid #f5f5f5;
+  transition: background 0.12s;
+}
+
+.wa-tpl-item:last-child {
+  border-bottom: none;
+}
+
+.wa-tpl-item:hover {
+  background: #f0faf3;
+}
+
+.wa-tpl-item:active {
+  background: #d4edda;
+}
+
+.wa-tpl-item-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Template category badges */
+.wa-tpl-item-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.wa-tpl-badge-marketing {
+  background: #fff3cd;
+  color: #856404;
+}
+
+.wa-tpl-badge-utility {
+  background: #cfe2ff;
+  color: #084298;
+}
+
+.wa-tpl-badge-authentication {
+  background: #d1e7dd;
+  color: #0a3622;
+}
+
+/* default / fallback */
+.wa-tpl-item-badge:not([class*="wa-tpl-badge-"]) {
+  background: #e9ecef;
+  color: #495057;
+}
+
+.wa-tpl-item-preview {
+  font-size: 12px;
+  color: #6c757d;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+/* ----- Detail view: back bar ----- */
+
+.wa-tpl-back-bar {
+  background: #f8f9fa;
+  min-height: 40px;
+}
+
+.wa-tpl-back-bar .btn-link {
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.wa-tpl-back-bar .btn-link:hover {
+  color: #25d366 !important;
+}
+
+/* ----- Detail: template name ----- */
+
+.wa-tpl-detail-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111;
+  word-break: break-word;
+}
+
+/* ----- WhatsApp Chat Bubble Preview ----- */
+
+/* Outer chat background (mimics WA wallpaper) */
+.wa-tpl-chat-bg {
+  background: #efeae2
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80' opacity='0.06'%3E%3Ccircle cx='40' cy='40' r='30' fill='%2325d366'/%3E%3C/svg%3E")
+    center/80px;
+  padding: 12px;
+}
+
+.wa-tpl-bubble-wrap {
+  max-width: 100%;
+}
+
+/* The green message bubble */
+.wa-tpl-bubble {
+  position: relative;
+  background: #d9fdd3;
+  border-radius: 0 10px 10px 10px;
+  padding: 8px 10px 4px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  word-wrap: break-word;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  max-width: 100%;
+}
+
+/* Tail (top-left triangle) */
+.wa-tpl-bubble::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -8px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 8px 8px 0;
+  border-color: transparent #d9fdd3 transparent transparent;
+}
+
+.wa-tpl-bubble-header {
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 4px;
+  color: #111;
+}
+
+.wa-tpl-bubble-media {
+  background: rgba(0, 0, 0, 0.06);
+  border-radius: 6px;
+  padding: 14px;
+  text-align: center;
+  margin-bottom: 6px;
+  color: #555;
+}
+
+.wa-tpl-bubble-body {
+  color: #111;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wa-tpl-bubble-body b {
+  font-weight: 700;
+}
+
+.wa-tpl-bubble-body i {
+  font-style: italic;
+}
+
+.wa-tpl-bubble-body code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 12px;
+  font-family: monospace;
+}
+
+.wa-tpl-bubble-footer {
+  font-size: 11px;
+  color: #8a8a8a;
+  margin-top: 4px;
+}
+
+/* Timestamp + read indicator */
+.wa-tpl-bubble-meta {
+  font-size: 10px;
+  color: #8a8a8a;
+  margin-top: 3px;
+}
+
+/* View Details link (inside preview area) */
+/* .wa-tpl-view-link a {
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.wa-tpl-view-link a:hover {
+  text-decoration: underline;
+} */
+
+/* Action buttons below bubble */
+.wa-tpl-bubble-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+  color: #00a5f4;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* ----- Variable Inputs ----- */
+
+.wa-tpl-vars {
+  border-top: 1px solid #f0f0f0;
+  padding-top: 4px;
+}
+
+.wa-tpl-vars-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6c757d;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.wa-tpl-var-label {
+  font-size: 12px;
+  color: #075e54;
+  font-weight: 600;
+  display: block;
+}
+
+.wa-tpl-var-input {
+  font-size: 13px !important;
+  border-radius: 6px !important;
+  border: 1.5px solid #dee2e6 !important;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.wa-tpl-var-input:focus {
+  border-color: #25d366 !important;
+  box-shadow: 0 0 0 0.15rem rgba(37, 211, 102, 0.18) !important;
+}
+
+/* ----- Send Button Bar ----- */
+
+.wa-tpl-send-bar {
+  background: #fff;
+}
+
+.wa-tpl-send-btn {
+  background: #25d366;
+  border: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: 8px;
+  letter-spacing: 0.2px;
+  transition:
+    background 0.15s,
+    box-shadow 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.wa-tpl-send-btn:hover:not(:disabled) {
+  background: #1ebe57;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(37, 211, 102, 0.35);
+}
+
+.wa-tpl-send-btn:active:not(:disabled) {
+  background: #18a84a;
+  color: #fff;
+}
+
+.wa-tpl-send-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  color: #fff;
+  background: #25d366;
+}
+
+/* =============================================================================
+   Create Lead / Command Popover Panel
+   (WaCommandPanel — used indirectly via crm_livechat's LivechatCommandDialog)
+   ============================================================================= */
+
+.wa-popover-panel {
+  min-width: 320px;
+  max-width: 400px;
+  z-index: 1060;
+}
+
+.wa-command-panel {
+  border: 1px solid #ddd !important;
+  border-radius: 8px !important;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12) !important;
+}
+
+.wa-panel-body {
+  border-top: 1px solid #eee;
+  padding: 16px !important;
+}
+
+.wa-panel-title {
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6c757d;
+  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+}
+
+.wa-panel-body input {
+  height: 38px;
+  border-radius: 4px;
+  border: 1px solid #ced4da;
+  font-size: 13px;
+}
+
+.wa-panel-body input:focus {
+  border-color: #25d366;
+  box-shadow: 0 0 0 0.1rem rgba(37, 211, 102, 0.2);
+}
+
+.wa-panel-body .btn-success {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 16px;
+  background-color: #0d6efd !important;
+  border: none !important;
+}
+
+.wa-panel-body .btn-success:hover {
+  background-color: #0b5ed7 !important;
+}

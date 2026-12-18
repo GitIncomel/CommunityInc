@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================ -->
+    <!-- Transfer Chat Wizard Form View                               -->
+    <!-- ============================================================ -->
+    <record id="view_wa_chat_transfer_wizard_form" model="ir.ui.view">
+        <field name="name">wa.chat.transfer.wizard.form</field>
+        <field name="model">wa.chat.transfer.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Transfer Chat">
+                <group>
+                    <field name="channel_id" invisible="1"/>
+                </group>
+                <group string="Chat Transfer Details">
+                    <group>
+                        <field name="current_user_id"
+                               widget="many2one_avatar_user"
+                               readonly="1"
+                               options="{'no_open': True, 'no_create': True}"/>
+                    </group>
+                    <group>
+                        <field name="new_user_id"
+                               widget="many2one_avatar_user"
+                               options="{'no_create': True}"/>
+                    </group>
+                </group>
+                <group>
+                    <field name="note" placeholder="Optional: reason for transfer..."/>
+                </group>
+                <footer>
+                    <button name="action_transfer" type="object"
+                            string="Transfer" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- ============================================================ -->
+    <!-- Discuss Channel Form View: WhatsApp section                  -->
+    <!-- ============================================================ -->
+    <record id="view_discuss_channel_wa_transfer" model="ir.ui.view">
+        <field name="name">discuss.channel.form.wa.transfer</field>
+        <field name="model">discuss.channel</field>
+        <field name="inherit_id" ref="mail.discuss_channel_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <header invisible="channel_type != 'whatsapp'">
+                    <button name="action_wa_open_transfer_wizard"
+                            type="object"
+                            string="Transfer Chat"
+                            class="oe_highlight"
+                            icon="fa-exchange"/>
+                </header>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="after">
+                <group string="WhatsApp Chat Assignment"
+                       invisible="channel_type != 'whatsapp'" class="mt-2">
+                    <group>
+                        <field name="wa_assigned_user_id"
+                               widget="many2one_avatar_user"/>
+                        <field name="wa_state" widget="badge"
+                               decoration-info="wa_state == 'new'"
+                               decoration-success="wa_state == 'in_progress'"
+                               decoration-warning="wa_state == 'assigned'"
+                               decoration-muted="wa_state == 'resolved'"/>
+                    </group>
+                    <group>
+                        <field name="wa_account_id" readonly="1"/>
+                        <field name="wa_phone" readonly="1"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

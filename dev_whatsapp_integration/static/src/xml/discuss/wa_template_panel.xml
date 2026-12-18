@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="dev_whatsapp_integration.WaTemplatePanel">
+        <ActionPanel title.translate="Templates" icon="'fa fa-file-text-o'" minWidth="200" initialWidth="360">
+
+            <!-- ==================== State 1: Template List ==================== -->
+            <div t-if="!state.selectedTemplate" class="d-flex flex-column flex-grow-1 overflow-hidden">
+
+                <!-- Search bar -->
+                <div class="wa-tpl-search-bar px-3 pt-2 pb-2">
+                    <div class="position-relative">
+                        <i class="fa fa-search wa-tpl-search-icon"/>
+                        <input type="text"
+                               class="form-control form-control-sm wa-tpl-search-input ps-5"
+                               placeholder="Search templates..."
+                               t-att-value="state.searchQuery"
+                               t-on-input="onSearchInput"/>
+                    </div>
+                </div>
+
+                <!-- Loading state -->
+                <div t-if="state.loading" class="flex-grow-1 d-flex align-items-center justify-content-center flex-column gap-2 text-muted">
+                    <div class="spinner-border spinner-border-sm text-success" role="status"/>
+                    <span class="small">Loading templates…</span>
+                </div>
+
+                <!-- Template list -->
+                <div t-elif="filteredTemplates.length" class="wa-tpl-list flex-grow-1 overflow-auto">
+                    <div t-foreach="filteredTemplates" t-as="tpl" t-key="tpl.id"
+                         class="wa-tpl-item"
+                         t-on-click="() => this.selectTemplate(tpl)">
+                        <!-- Template header row -->
+                        <div class="d-flex align-items-start justify-content-between gap-2 mb-1">
+                            <span class="wa-tpl-item-name text-truncate" t-esc="tpl.name"/>
+                            <span class="wa-tpl-item-badge flex-shrink-0"
+                                  t-att-class="'wa-tpl-badge-' + (tpl.category || 'utility')"
+                                  t-esc="tpl.category"/>
+                        </div>
+                        <!-- Preview -->
+                        <div class="wa-tpl-item-preview text-truncate"
+                             t-esc="truncate(tpl.body || '', 65)"/>
+                    </div>
+                </div>
+
+                <!-- Empty state -->
+                <div t-else="" class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-muted gap-2">
+                    <i class="fa fa-file-text-o fa-2x opacity-50"/>
+                    <span class="small">No approved templates found.</span>
+                </div>
+            </div>
+
+            <!-- ==================== State 2: Preview + Send ==================== -->
+            <div t-else="" class="d-flex flex-column flex-grow-1 overflow-hidden">
+
+                <!-- Back navigation -->
+                <div class="wa-tpl-back-bar px-3 py-2 border-bottom d-flex align-items-center gap-2">
+                    <button class="btn btn-sm btn-link p-0 text-muted d-flex align-items-center gap-1"
+                            t-on-click="onBack">
+                        <i class="fa fa-arrow-left"/>
+                        <span>Back to list</span>
+                    </button>
+                </div>
+
+                <!-- Scrollable content area -->
+                <div class="flex-grow-1 overflow-auto px-3 py-2 d-flex flex-column gap-3">
+
+                    <!-- Template name + category badge -->
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="wa-tpl-detail-name" t-esc="state.selectedTemplate.name"/>
+                        <span class="wa-tpl-item-badge"
+                              t-att-class="'wa-tpl-badge-' + (state.selectedTemplate.category || 'utility')"
+                              t-esc="state.selectedTemplate.category"/>
+                    </div>
+
+                    <!-- WhatsApp bubble preview -->
+                    <div class="wa-tpl-chat-bg rounded-3 px-3 py-3">
+                        <div class="wa-tpl-bubble-wrap">
+                            <div class="wa-tpl-bubble">
+                                <!-- Media header placeholder -->
+                                <div t-if="hasMediaHeader" class="wa-tpl-bubble-media mb-2">
+                                    <i class="fa fa-2x" t-att-class="mediaHeaderIcon"/>
+                                    <div class="small mt-1 text-capitalize" t-esc="state.selectedTemplate.header_type"/>
+                                </div>
+
+                                <!-- Text header -->
+                                <div t-if="previewHeader" class="wa-tpl-bubble-header" t-esc="previewHeader"/>
+
+                                <!-- Body -->
+                                <div class="wa-tpl-bubble-body" t-out="previewBody"/>
+
+                                <!-- Footer -->
+                                <div t-if="state.selectedTemplate.footer"
+                                     class="wa-tpl-bubble-footer mt-1"
+                                     t-esc="state.selectedTemplate.footer"/>
+
+                                <!-- Timestamp row -->
+                                <div class="wa-tpl-bubble-meta d-flex align-items-center justify-content-end gap-1">
+                                    <span>12:00</span>
+                                    <i class="fa fa-check-circle" style="font-size:10px; color:#53bdeb;"/>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Action buttons preview (below bubble, outside) -->
+                        <t t-if="state.buttons.length">
+                            <div t-foreach="state.buttons" t-as="btn" t-key="btn.id"
+                                 class="wa-tpl-bubble-btn mt-2">
+                                <i class="fa me-1" t-att-class="getButtonIcon(btn.type)"/>
+                                <span t-esc="btn.text"/>
+                            </div>
+                        </t>
+                    </div>
+
+                    <!-- Variable inputs -->
+                    <div t-if="state.variables.length" class="wa-tpl-vars">
+                        <div class="wa-tpl-vars-label mb-2">Variables</div>
+                        <div t-foreach="state.variables" t-as="v" t-key="v.id" class="mb-2">
+                            <label class="wa-tpl-var-label mb-1 text-capitalize">
+                                <t t-esc="v.component"/> #<t t-esc="v.position"/>
+                            </label>
+                            <input type="text"
+                                   class="form-control form-control-sm wa-tpl-var-input"
+                                   t-att-value="state.variableValues[v.component + '_' + v.position]"
+                                   t-att-placeholder="v.sample_value || ''"
+                                   t-on-input="(ev) => this.onVariableInput(v.component + '_' + v.position, ev)"/>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fixed Send button at bottom -->
+                <div class="wa-tpl-send-bar px-3 py-3 border-top">
+                    <button class="btn wa-tpl-send-btn w-100"
+                            t-att-disabled="state.sending"
+                            t-on-click="onSend">
+                        <i t-if="state.sending" class="fa fa-spinner fa-spin me-2"/>
+                        <i t-else="" class="fa fa-paper-plane me-2"/>
+                        <span>Send Template</span>
+                    </button>
+                </div>
+            </div>
+
+        </ActionPanel>
+    </t>
+
+</templates>

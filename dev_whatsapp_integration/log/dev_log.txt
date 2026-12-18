@@ -1,0 +1,51 @@
+7th March 2026- MMO
+
+1. Removed Template Add Button Wizard
+2. Added 'views/wa_template_button_views.xml' 
+3. Modify _build_meta_payload() to implement Sending dynamic variables in message templates.
+4. Modify _build_components_for_approval() and _build_meta_payload() to implement sending images to Meta
+
+10th March 2026- MMO
+
+1. add domain for template_id in wa_campaign to filter out only contact templates
+2. Modified _resolve_variable_values() to send dynamic values instead of sample value of a variable 
+3. Modified action_send() in chatter wizard model so as to send variables with index starting with "1"
+4. Edited chatter wizard Variables list view to keep only value editable
+5. footer made invisible for LTO Template
+6. Button and header group invisible for Carousel type
+
+11th March 2026- MMO
+
+1. Add a new field 'lto_expiry_date' in wa_template model to manage sending lto templates with expiry date set 
+2. Implemented adding button_params and header attachment when LTO template is sent from campaign 
+3. In views also added lto_expiry_date field in template form view
+4. Modified "action_submit_for_approval()" to add check_lto_requirements and _check_media_size_requirements() for checking header or carousel media 
+
+16 March 2026-MMO
+
+1. Created new file: wa_thread_patch.js 
+2. Add wa_reactivate_window() method in discuss_channel model
+3. Updated onClickWaTemplate in wa_thread_patch.js and wa_composer_patch.js to open the sidebar templates panel instead of a wizard.
+4. Added resolve_variables method on wa.template to fetch dynamic values rather than sending sample values.
+5. Adapted wa_chatter_wizard.py, wa_send_template.py, and wa_template_panel.js to use resolve_variables.
+6. Restored 'default_value' field on wa.template.variable to fix ValueError.
+7. Modified wa_discuss_header_patch.js to add wa window remaining time in thread header
+
+30th March 2026- MMO
+
+1. Migrated Whatsapp integration in odoo 19
+
+31st March 2026- MMO
+
+1. Refactor Code
+2. Multicompany in Whatsapp dashboard
+
+22nd April 2026 - MMO
+
+1. Fixed chat transfer visibility issue: Update transfer_chat_to_user to use add_members() for real-time sidebar updates.
+2. Implemented automatic removal of the transferor (Admin) from the channel after successful hand-over.
+3. Added thorough cleanup of membership records (discuss.channel.member) to prevent cached visibility issues.
+
+22nd May 2026 - MMO
+
+1. Improved dashboard data display for avg message/ conversation

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <!--
+        Add a "WhatsApp" filter tab to the desktop messaging-menu header,
+        next to the existing All / Chats / Channels buttons.
+    -->
+    <t t-inherit="mail.MessagingMenu.content" t-inherit-mode="extension">
+        <xpath expr="//button[contains(@t-on-click, &quot;'channel'&quot;)]" position="after">
+            <button class="o-mail-MessagingMenu-headerFilter btn btn-link px-2 py-1 m-1 lh-1"
+                    t-att-class="store.discuss.activeTab === 'whatsapp' ? 'fw-bold o-active' : 'text-muted'"
+                    type="button" role="tab"
+                    t-on-click="() => store.discuss.activeTab = 'whatsapp'">WhatsApp</button>
+        </xpath>
+    </t>
+
+</templates>

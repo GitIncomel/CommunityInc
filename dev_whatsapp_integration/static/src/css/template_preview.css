@@ -1,0 +1,572 @@
+/* ============================================================
+   WhatsApp Template Preview — Phone Mockup
+   ============================================================ */
+
+/* --- Form split layout (fields left, preview right) --- */
+.wa-form-split-layout {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+}
+
+.wa-form-fields {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.wa-form-preview {
+  flex: 0 0 350px;
+  position: sticky;
+  top: 0;
+}
+
+@media (max-width: 992px) {
+  .wa-form-split-layout {
+    flex-direction: column;
+  }
+
+  .wa-form-preview {
+    position: static;
+    flex: none;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+}
+
+/* --- Preview widget container --- */
+.wa-preview-widget {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* --- Phone frame --- */
+.wa-phone-frame {
+  width: 300px;
+  border-radius: 20px;
+  border: 2px solid #2a2a2a;
+  overflow: hidden;
+  background: #111b21;
+  box-shadow:
+    0 4px 24px rgba(0, 0, 0, 0.18),
+    0 1px 4px rgba(0, 0, 0, 0.1);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* --- Top bar --- */
+.wa-phone-topbar {
+  background: #008069;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  gap: 8px;
+  font-size: 15px;
+}
+
+.wa-topbar-back {
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.wa-topbar-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #cccccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #fff;
+  overflow: hidden;
+}
+
+.wa-topbar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wa-topbar-name {
+  flex: 1;
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.wa-topbar-actions {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+/* --- Chat area --- */
+.wa-chat-area {
+  background-color: #efeae2;
+  background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23000000' fill-opacity='0.03'%3E%3Cpath d='M20 18v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4z'/%3E%3C/g%3E%3C/svg%3E");
+  padding: 12px 10px;
+  min-height: 480px;
+  position: relative;
+}
+
+.wa-empty-hint {
+  text-align: center;
+  color: rgba(17, 27, 33, 0.5);
+  font-size: 13px;
+  padding: 80px 20px;
+  font-style: italic;
+}
+
+/* --- Message bubble --- */
+.wa-msg-bubble {
+  background: #d9fdd3;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-left: 10px;
+  margin-right: 40px;
+  margin-bottom: 2px;
+  max-width: 88%;
+  word-wrap: break-word;
+  position: relative;
+  color: #111b21;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  display: flow-root;
+  /* Contains floated elements so they don't leak out */
+}
+
+.wa-msg-bubble::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -8px;
+  border-right: 8px solid #d9fdd3;
+  border-top: 8px solid transparent;
+}
+
+/* --- Header text --- */
+.wa-msg-header-text {
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 3px;
+  line-height: 1.3;
+}
+
+.wa-msg-media {
+  margin: -6px -8px 6px;
+  border-radius: 8px 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+  overflow: hidden;
+}
+
+.wa-msg-media[data-media="image"] {
+  background: linear-gradient(135deg, #1a3a4a, #254a5a);
+  height: 130px;
+}
+
+.wa-msg-media[data-media="video"] {
+  background: linear-gradient(135deg, #1a2530, #253540);
+  height: 130px;
+}
+
+.wa-msg-media[data-media="document"] {
+  background: rgb(158 41 30 / 8%);
+  border-radius: inherit;
+  margin: auto;
+  margin-bottom: 8px;
+  height: 44px;
+  flex-direction: row;
+  gap: 6px;
+  padding: 0 10px;
+  color: #232020;
+}
+
+.wa-msg-media[data-media="location"] {
+  background: linear-gradient(135deg, #14332a, #1a4a3a);
+  margin: auto;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  height: 100px;
+}
+
+.wa-msg-media .fa {
+  font-size: 24px;
+  opacity: 0.6;
+}
+
+.wa-msg-media[data-media="document"] .fa {
+  font-size: 16px;
+}
+
+.wa-msg-media-label {
+  font-weight: 600;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.wa-msg-media-file {
+  font-size: 10px;
+  opacity: 0.7;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Body --- */
+.wa-msg-body {
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.wa-msg-body code {
+  background: rgba(0, 0, 0, 0.05);
+  padding: 1px 3px;
+  border-radius: 3px;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+/* --- Footer --- */
+.wa-msg-footer {
+  color: rgba(17, 27, 33, 0.55);
+  font-size: 12px;
+  margin-top: 3px;
+}
+
+/* --- Meta (time + checks) --- */
+.wa-msg-meta {
+  float: right;
+  margin-top: 2px;
+  margin-left: 8px;
+  margin-right: -4px;
+  /* Pull it slightly to right */
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.wa-msg-time {
+  color: rgba(17, 27, 33, 0.55);
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+.wa-msg-ticks {
+  display: inline-flex;
+  align-items: center;
+}
+
+.wa-msg-check {
+  color: #53bdeb;
+  font-size: 13px;
+  margin-top: 3px;
+}
+
+.wa-msg-check:last-child {
+  margin-left: -7px;
+}
+
+/* --- Buttons below bubble --- */
+.wa-msg-buttons {
+  margin-left: 10px;
+  margin-right: 40px;
+  margin-top: 2px;
+  margin-bottom: 4px;
+  max-width: 88%;
+  border-radius: 8px;
+  overflow: hidden;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wa-msg-btn {
+  background: #ffffff;
+  border-radius: 8px;
+  text-align: center;
+  padding: 10px 8px;
+  color: #009ce0;
+  /* The blue text from the mockup */
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+}
+
+.wa-msg-btn .fa {
+  font-size: 13px;
+}
+
+/* --- Authentication preview --- */
+.wa-auth-code {
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.wa-auth-security {
+  color: rgba(17, 27, 33, 0.55);
+  font-size: 12px;
+}
+
+/* --- LTO (Limited Time Offer) --- */
+.wa-lto-banner {
+  background: rgba(255, 193, 7, 0.15);
+  color: #ffc107;
+  padding: 5px 8px;
+  margin: -6px -8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  border-radius: 8px 8px 0 0;
+}
+
+.wa-lto-text {
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+
+/* --- Carousel --- */
+.wa-carousel-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 4px 10px 8px 10px;
+  scroll-snap-type: x mandatory;
+}
+
+.wa-carousel-strip::-webkit-scrollbar {
+  height: 3px;
+}
+
+.wa-carousel-strip::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}
+
+.wa-carousel-card {
+  flex: 0 0 180px;
+  background: #d9fdd3;
+  border-radius: 8px;
+  overflow: hidden;
+  scroll-snap-align: start;
+  color: #111b21;
+  box-shadow: 0 1px 0.5px rgba(11, 20, 26, 0.13);
+  display: flex;
+  flex-direction: column;
+}
+
+.wa-carousel-card-media {
+  height: 90px;
+  background: linear-gradient(135deg, #1a3a4a, #254a5a);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 12px;
+}
+
+.wa-carousel-card-media .fa {
+  font-size: 20px;
+}
+
+.wa-carousel-card-body {
+  padding: 6px 8px;
+  font-size: 11px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.wa-carousel-card-buttons {
+  margin-top: auto;
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.wa-carousel-btn {
+  background: #d9fdd3;
+  padding: 8px 4px;
+  color: #009ce0;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.wa-carousel-btn:last-child {
+  border-bottom: none;
+}
+
+.wa-carousel-btn .fa {
+  font-size: 11px;
+}
+
+/* --- Inline sections (variables & buttons inside template form) --- */
+.wa-inline-section {
+  margin: 2px 0 10px;
+}
+
+/* Section header: subtle label + action link */
+.wa-section-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.wa-section-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #868e96;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ---- Strip away all list-view chrome ---- */
+
+/* Kill min-height so the list hugs its rows */
+.wa-inline-section .o_field_one2many,
+.wa-inline-section .o_field_x2many,
+.wa-inline-section .o_list_renderer,
+.wa-inline-section .o_list_view {
+  min-height: 0 !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Hide column headers — data is self-explanatory */
+.wa-inline-section .o_list_table thead {
+  display: none !important;
+}
+
+/* Hide empty filler rows (Odoo renders these for min-height) */
+.wa-inline-section .o_list_table tbody tr:not(.o_data_row) {
+  display: none !important;
+}
+
+/* Hide footer row (add-a-line / pager area) */
+.wa-inline-section .o_list_table tfoot,
+.wa-inline-section .o_list_buttons,
+.wa-inline-section .o_pager {
+  display: none !important;
+}
+
+/* Hide the optional-columns gear icon */
+.wa-inline-section .o_optional_columns_dropdown {
+  display: none !important;
+}
+
+/* Compact table */
+.wa-inline-section .o_list_table {
+  margin-bottom: 0 !important;
+}
+
+/* Compact row cells */
+.wa-inline-section .o_list_table td {
+  padding: 5px 8px !important;
+  font-size: 13px;
+  border-bottom: 1px solid #f1f3f5;
+  vertical-align: middle;
+}
+
+/* Last row: no bottom border */
+.wa-inline-section .o_list_table tbody tr.o_data_row:last-child td {
+  border-bottom: none;
+}
+
+/* Subtle hover */
+.wa-inline-section .o_list_table tbody .o_data_row:hover td {
+  background-color: #f8f9fa;
+}
+
+/* Remove the default table border */
+.wa-inline-section .o_list_table {
+  border: none !important;
+}
+
+/* Tighter delete button */
+.wa-inline-section .o_list_record_remove {
+  padding: 2px 4px !important;
+  opacity: 0.4;
+}
+
+.wa-inline-section .o_data_row:hover .o_list_record_remove {
+  opacity: 1;
+}
+
+/* --- Status label below phone --- */
+.wa-preview-label {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.wa-st-draft {
+  background: #6c757d !important;
+  color: #fff !important;
+}
+
+.wa-st-pending {
+  background: #ffc107 !important;
+  color: #333 !important;
+}
+
+.wa-st-approved {
+  background: #25d366 !important;
+  color: #fff !important;
+}
+
+.wa-st-rejected {
+  background: #dc3545 !important;
+  color: #fff !important;
+}
+
+.wa-st-paused {
+  background: #6c757d !important;
+  color: #fff !important;
+}
+
+.wa-st-disabled {
+  background: #dc3545 !important;
+  color: #fff !important;
+}
+
+.wa-st-flagged {
+  background: #fd7e14 !important;
+  color: #fff !important;
+}
+
+.badge.wa-st-draft,
+.badge.wa-st-pending,
+.badge.wa-st-approved,
+.badge.wa-st-rejected,
+.badge.wa-st-paused,
+.badge.wa-st-disabled,
+.badge.wa-st-flagged {
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
