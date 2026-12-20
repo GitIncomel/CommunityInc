@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_lead_disponibilidad_wizard_form" model="ir.ui.view">
+        <field name="name">crm.lead.disponibilidad.wizard.form</field>
+        <field name="model">crm.lead.disponibilidad.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Agregar producto">
+                <field name="consultado" invisible="1"/>
+                <field name="lead_id" invisible="1"/>
+                <group>
+                    <group>
+                        <field name="pricelist_id"/>
+                        <field name="product_id" options="{'no_create': True}"/>
+                        <field name="barcode"/>
+                    </group>
+                    <group>
+                        <field name="quantity"/>
+                        <field name="price" invisible="not consultado"/>
+                    </group>
+                </group>
+                <div invisible="consultado">
+                    <button name="action_consultar_disponibilidad" type="object"
+                            string="Consultar disponibilidad" class="btn-primary"/>
+                </div>
+                <group invisible="not consultado">
+                    <field name="resultado_ids" nolabel="1" colspan="2">
+                        <list create="0" delete="0" edit="0">
+                            <field name="almacen_codigo"/>
+                            <field name="almacen_nombre"/>
+                            <field name="disponible"/>
+                            <field name="precio"/>
+                            <field name="warehouse_id"/>
+                        </list>
+                    </field>
+                    <field name="resultado_elegido_id" options="{'no_create': True, 'no_open': True}"
+                           required="consultado"/>
+                </group>
+                <footer>
+                    <button name="action_agregar_linea" type="object" string="Agregar línea"
+                            class="btn-primary" invisible="not consultado"/>
+                    <button name="action_consultar_disponibilidad" type="object"
+                            string="Consultar disponibilidad" invisible="not consultado"/>
+                    <button string="Cancelar" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

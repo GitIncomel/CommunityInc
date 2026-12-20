@@ -1,4 +1,9 @@
+import hashlib
 import logging
+import re
+import time
+
+import requests
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -9,6 +14,11 @@ _logger = logging.getLogger(__name__)
 
 PARAM_ACTIVA = 'crm_incomel.activar_conexion'
 PARAM_CONEXION = 'crm_incomel.conexion_id'
+PARAM_API_URL = 'crm_incomel.api_url'
+PARAM_API_USER = 'crm_incomel.api_user'
+PARAM_API_PASSWORD = 'crm_incomel.api_password'
+API_TIMEOUT = 20
+_TOKEN_CACHE = {}  # (url, usuario, hash de la clave) -> (token, vence_en); solo en memoria
 
 
 class CrmLead(models.Model):
@@ -73,6 +83,140 @@ class CrmLead(models.Model):
             raise UserError('La conexión configurada para Incomel ya no existe. '
                             'Revise CRM > Configuración > Conexión Incomel.')
         return conexion
+
+    # ------------------------------------------------- disponibilidad (adaptador)
+    @api.model
+    def _incomel_api_config(self):
+        """(url, usuario, clave) de la API de disponibilidad. Lee con sudo; nunca se registra."""
+        params = self.env['ir.config_parameter'].sudo()
+        url = (params.get_param(PARAM_API_URL) or '').strip()
+        if not url:
+            conexion = self._conexion_incomel()
+            url = '%s/api/v1' % (conexion.url or '').strip().rstrip('/')
+        url = url.rstrip('/')
+        usuario = (params.get_param(PARAM_API_USER) or '').strip()
+        clave = params.get_param(PARAM_API_PASSWORD) or ''
+        if not url.lower().startswith(('http://', 'https://')):
+            raise UserError('La URL de la API de disponibilidad no es válida. '
+                            'Revise CRM > Configuración > Conexión Incomel.')
+        if not usuario or not clave:
+            raise UserError('Faltan el usuario o la clave de la API de disponibilidad. '
+                            'Complételos en CRM > Configuración > Conexión Incomel.')
+        return url, usuario, clave
+
+    @api.model
+    def _incomel_api_token(self, url, usuario, clave, forzar=False):
+        """Token Bearer en memoria del proceso; se renueva 60 s antes de vencer."""
+        clave_cache = (url, usuario, hashlib.sha256(clave.encode()).hexdigest())
+        ahora = time.time()
+        if not forzar:
+            guardado = _TOKEN_CACHE.get(clave_cache)
+            if guardado and guardado[1] > ahora:
+                return guardado[0]
+        try:
+            resp = requests.post(
+                '%s/token' % url, data={'username': usuario, 'password': clave},
+                timeout=API_TIMEOUT)
+        except requests.RequestException as exc:
+            _logger.info('CRM Incomel: error de red al pedir token (%s)', type(exc).__name__)
+            raise UserError('No se pudo conectar con la API de disponibilidad de Incomel. '
+                            'Intente de nuevo en unos minutos.')
+        if resp.status_code in (400, 401, 403):
+            raise UserError('La API de disponibilidad rechazó el usuario o la clave. '
+                            'Revise CRM > Configuración > Conexión Incomel.')
+        if resp.status_code != 200:
+            raise UserError('La API de disponibilidad no pudo iniciar sesión (código %s).'
+                            % resp.status_code)
+        try:
+            datos = resp.json()
+            token = datos['access_token']
+            vigencia = float(datos.get('expires_in') or 0)
+        except (ValueError, KeyError, TypeError):
+            raise UserError('La API de disponibilidad respondió algo inesperado al iniciar sesión.')
+        _TOKEN_CACHE[clave_cache] = (token, ahora + vigencia - 60)
+        return token
+
+    @staticmethod
+    def _incomel_nombre_lista(nombre):
+        """Quita el sufijo de moneda « (GTQ)» del final del nombre de la lista local."""
+        return re.sub(r'\s*\([A-Za-z]{3}\)\s*$', '', nombre or '').strip()
+
+    def _incomel_get_precio_ubicaciones(self, pricelist, barcode, qty):
+        """ÚNICO punto de conexión con la API de Incomel (GET /precio_producto_ubicaciones).
+
+        Salida:
+            {'price': float,
+             'ubicaciones': [{'almacen_codigo': str, 'almacen_nombre': str,
+                              'disponible': float, 'precio': float}, ...]}
+        """
+        url, usuario, clave = self._incomel_api_config()
+        params = {
+            'lista_precio': self._incomel_nombre_lista(pricelist.name),
+            'codigo_barras': barcode,
+            'cantidad': qty,
+        }
+        resp = None
+        for intento in (1, 2):
+            token = self._incomel_api_token(url, usuario, clave, forzar=intento == 2)
+            try:
+                resp = requests.get(
+                    '%s/precio_producto_ubicaciones' % url, params=params,
+                    headers={'Authorization': 'Bearer %s' % token}, timeout=API_TIMEOUT)
+            except requests.RequestException as exc:
+                _logger.info('CRM Incomel: error de red en disponibilidad (%s)', type(exc).__name__)
+                raise UserError('No se pudo conectar con la API de disponibilidad de Incomel. '
+                                'Intente de nuevo en unos minutos.')
+            if resp.status_code != 401:
+                break
+        if resp.status_code == 401:
+            raise UserError('La API de disponibilidad rechazó la sesión. '
+                            'Revise el usuario y la clave en CRM > Configuración > Conexión Incomel.')
+        if resp.status_code == 404:
+            raise UserError(self._incomel_detalle(resp) or
+                            'Incomel no encontró el producto o la lista de precios.')
+        if resp.status_code != 200:
+            raise UserError(self._incomel_detalle(resp) or
+                            'La API de disponibilidad respondió con un error (código %s).'
+                            % resp.status_code)
+        try:
+            datos = resp.json()
+        except ValueError:
+            raise UserError('La API de disponibilidad respondió algo que no se pudo leer.')
+        precio_general = datos.get('precio') or 0.0
+        return {
+            'price': precio_general,
+            'ubicaciones': [{
+                'almacen_codigo': fila.get('codigo_corto_ubicacion') or '',
+                'almacen_nombre': fila.get('ubicacion') or '',
+                'disponible': fila.get('stock') or 0.0,
+                'precio': fila.get('precio') if fila.get('precio') is not None else precio_general,
+            } for fila in datos.get('result') or []],
+        }
+
+    @staticmethod
+    def _incomel_detalle(resp):
+        """Mensaje «detail» de la API (en español) para mostrarlo al usuario."""
+        try:
+            detalle = resp.json().get('detail')
+        except (ValueError, AttributeError):
+            return ''
+        if isinstance(detalle, str):
+            return detalle
+        return ''
+
+    def action_abrir_disponibilidad_incomel(self):
+        self.ensure_one()
+        self._conexion_incomel()  # error claro si está desactivada
+        if not self.pricelist_id:
+            raise UserError('Seleccione la lista de precios de la oportunidad antes de agregar productos.')
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Agregar producto',
+            'res_model': 'crm.lead.disponibilidad.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_lead_id': self.id},
+        }
 
     # ------------------------------------------------------ confirmar la venta
     @staticmethod

@@ -36,6 +36,10 @@ class CrmLeadLine(models.Model):
     price_total = fields.Monetary(
         string='Total con impuestos', compute='_compute_amount', store=True)
 
+    barcode = fields.Char(string='Cod. Barras', related='product_id.barcode', readonly=True)
+    disponible = fields.Float(string='Disponible', readonly=True, digits='Product Unit')
+    warehouse_id = fields.Many2one('stock.warehouse', string='Almacén', check_company=True)
+
     @api.depends('lead_id.currency_id', 'lead_id.company_id.currency_id')
     def _compute_currency_id(self):
         for line in self:

@@ -12,6 +12,16 @@ class ResConfigSettings(models.TransientModel):
     crm_incomel_conexion_id = fields.Many2one(
         'conexion.incomel.conexion', string='Conexión',
         config_parameter='crm_incomel.conexion_id')
+    crm_incomel_api_url = fields.Char(
+        string='URL API disponibilidad', config_parameter='crm_incomel.api_url',
+        groups='base.group_system',
+        help='Si se deja vacía se usa la URL de la conexión seguida de /api/v1.')
+    crm_incomel_api_user = fields.Char(
+        string='Usuario API', config_parameter='crm_incomel.api_user',
+        groups='base.group_system')
+    crm_incomel_api_password = fields.Char(
+        string='Clave API', config_parameter='crm_incomel.api_password',
+        groups='base.group_system')
 
     def set_values(self):
         for rec in self:
