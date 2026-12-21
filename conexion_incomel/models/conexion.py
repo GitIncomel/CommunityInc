@@ -20,6 +20,11 @@ class ConexionIncomel(models.Model):
     api_key = fields.Char(
         string='API Key', required=True,
         groups='conexion_incomel.group_administrador_conexiones')
+    campo_visibilidad_crm = fields.Char(
+        string='Campo de visibilidad CRM (remoto)',
+        help='Nombre técnico del campo del sistema remoto que indica si el registro es visible '
+             'para el CRM. Se usa en las descargas con «Omitir no visibles para CRM»: se agrega '
+             'al dominio que este campo sea Falso.')
     state = fields.Selection(
         [('exitoso', 'Exitoso'), ('fallido', 'Fallido'), ('borrador', 'Borrador')],
         string='Estado conexión', default='borrador', required=True, copy=False)

@@ -1,3 +1,4 @@
+import base64
 import json
 import logging
 
@@ -34,8 +35,16 @@ class DescargaIncomel(models.Model):
          ('obtenido', 'Datos obtenidos'), ('cargado', 'Datos cargados')],
         string='Estado', default='borrador', required=True, copy=False)
     fecha_descarga = fields.Datetime(string='Fecha de descarga', copy=False)
-    # Desviación: el requerimiento indica Char; un JSON grande no cabe de forma útil en Char.
-    resultado = fields.Text(string='Resultado', copy=False)
+    # Archivo JSON con los datos descargados (v1.2.0: antes era un campo de texto).
+    resultado = fields.Binary(string='Resultado', copy=False, attachment=True)
+    resultado_nombre = fields.Char(string='Nombre del archivo', copy=False)
+    resultado_resumen = fields.Char(
+        string='Resumen', copy=False, readonly=True,
+        help='Cantidad de registros descargados o, si falló, el motivo del error.')
+    omitir_no_visibles_crm = fields.Boolean(
+        string='Omitir no visibles para CRM', default=False,
+        help='Si está marcada, al descargar se agrega al dominio que el campo de visibilidad '
+             'CRM definido en la conexión sea Falso.')
     descarga_recurrente = fields.Boolean(
         string='¿Descarga recurrente?', default=False,
         help='Si está marcada, la acción programada «Descarga recurrente» descarga y carga '
@@ -58,29 +67,52 @@ class DescargaIncomel(models.Model):
             raise UserError('El dominio no es válido.')
         return list(dom)
 
+    def _dominio_descarga(self):
+        """Dominio efectivo: el del registro, más «campo = Falso» si se omiten los no visibles."""
+        self.ensure_one()
+        dom = self._dominio_lista()
+        if self.omitir_no_visibles_crm:
+            campo = (self.conexion_id.campo_visibilidad_crm or '').strip()
+            if not campo:
+                raise UserError(
+                    'Para omitir los registros no visibles para CRM, indique el nombre del campo '
+                    'de visibilidad en la conexión «%s» (campo «Campo de visibilidad CRM (remoto)»).'
+                    % self.conexion_id.name)
+            dom.append((campo, '=', False))
+        return dom
+
+    def _guardar_error(self, mensaje):
+        """Estado fallido: el error va al resumen y se descarta el archivo anterior."""
+        self.write({'resultado': False, 'resultado_nombre': False,
+                    'resultado_resumen': mensaje, 'state': 'fallida'})
+
     def _descargar(self):
         """Descarga los datos del remoto y actualiza estado/resultado. Devuelve True si salió bien."""
         self.ensure_one()
         if not self.model_id:
             raise UserError('Seleccione el modelo a descargar.')
-        dom = self._dominio_lista()
+        dom = self._dominio_descarga()
         try:
             datos = self.conexion_id._cliente_remoto().descargar(self.model_id.model, dom)
+            contenido = json.dumps(datos, ensure_ascii=False).encode('utf-8')
             self.write({
-                'resultado': json.dumps(datos, ensure_ascii=False),
+                'resultado': base64.b64encode(contenido),
+                'resultado_nombre': 'resultado.json',
+                'resultado_resumen': '%s registros descargados.' % len(datos),
                 'state': 'obtenido',
                 'fecha_descarga': fields.Datetime.now(),
             })
             return True
         except Exception as exc:  # noqa: BLE001
             _logger.info('Descarga INCOMEL %s fallida: %s', self.id, type(exc).__name__)
-            self.write({'resultado': mensaje_error(exc), 'state': 'fallida'})
+            self._guardar_error(mensaje_error(exc))
             return False
 
     def action_descargar(self):
         self.ensure_one()
-        if self.state not in ('borrador', 'fallida'):
-            raise UserError('Solo se puede descargar en estado Borrador o Conexión Fallida.')
+        if self.state not in ('borrador', 'fallida', 'obtenido'):
+            raise UserError('Solo se puede obtener la información en estado Borrador, '
+                            'Conexión Fallida o Datos obtenidos.')
         self._descargar()
         return True
 
@@ -121,9 +153,11 @@ class DescargaIncomel(models.Model):
         Todo o nada: si un registro falla se revierte la carga completa.
         """
         self.ensure_one()
+        if not self.resultado:
+            raise UserError('No hay un archivo de resultado para cargar. Obtenga la información primero.')
         try:
-            registros = json.loads(self.resultado or '[]')
-        except ValueError as exc:
+            registros = json.loads(base64.b64decode(self.resultado).decode('utf-8'))
+        except ValueError as exc:  # incluye JSON y UTF-8 inválidos
             raise UserError('El campo Resultado no contiene datos válidos.') from exc
         if not isinstance(registros, list):
             raise UserError('El campo Resultado no contiene datos válidos.')
@@ -188,7 +222,7 @@ class DescargaIncomel(models.Model):
             except Exception as exc:  # noqa: BLE001
                 _logger.info('Descarga recurrente INCOMEL %s fallida: %s',
                              rec.id, type(exc).__name__)
-                rec.write({'resultado': mensaje_error(exc), 'state': 'fallida'})
+                rec._guardar_error(mensaje_error(exc))
         _logger.info('Descarga recurrente INCOMEL: %s de %s registros procesados.',
                      ok, len(registros))
         return True

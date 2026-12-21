@@ -27,6 +27,9 @@
                     <button name="action_descargar" type="object" string="Descargar información"
                             class="btn-primary"
                             invisible="state not in ('borrador', 'fallida')"/>
+                    <button name="action_descargar" type="object" string="Volver a obtener información"
+                            invisible="state != 'obtenido'"
+                            confirm="Se reemplazará el archivo de resultado actual con una nueva descarga. ¿Continuar?"/>
                     <button name="action_cargar" type="object" string="Cargar información"
                             class="btn-primary"
                             invisible="state != 'obtenido'"
@@ -51,11 +54,14 @@
                             <field name="domain" widget="domain"
                                    options="{'model': 'model_name'}"
                                    invisible="not model_id"
-                                   readonly="state in ('obtenido', 'cargado')"/>
+                                   readonly="state == 'cargado'"/>
+                            <field name="omitir_no_visibles_crm" readonly="state == 'cargado'"/>
                         </group>
                     </group>
                     <group>
-                        <field name="resultado" readonly="1"/>
+                        <field name="resultado" filename="resultado_nombre" readonly="1"/>
+                        <field name="resultado_nombre" invisible="1"/>
+                        <field name="resultado_resumen"/>
                     </group>
                 </sheet>
             </form>

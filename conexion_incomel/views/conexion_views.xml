@@ -37,6 +37,7 @@
                         <field name="db_name"/>
                         <field name="username"/>
                         <field name="api_key" password="True"/>
+                        <field name="campo_visibilidad_crm" placeholder="Ej.: nombre técnico del campo remoto"/>
                     </group>
                 </sheet>
             </form>

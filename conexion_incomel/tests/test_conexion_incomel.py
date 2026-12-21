@@ -1,4 +1,7 @@
+import base64
+import importlib.util
 import json
+import os
 import xmlrpc.client
 from unittest.mock import MagicMock, patch
 
@@ -6,6 +9,11 @@ from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase
 
 PROXY = 'odoo.addons.conexion_incomel.models.xmlrpc_client.xmlrpc.client.ServerProxy'
+
+
+def _leer(rec):
+    """Contenido del archivo «resultado» ya decodificado."""
+    return json.loads(base64.b64decode(rec.resultado).decode('utf-8'))
 
 
 def _proxies(uid=7, search_read=None, fields=None, fail=None):
@@ -74,7 +82,9 @@ class TestConexionIncomel(TransactionCase):
         with patch(PROXY, side_effect=factory):
             self.descarga.action_descargar()
         self.assertEqual(self.descarga.state, 'obtenido')
-        self.assertEqual(json.loads(self.descarga.resultado), datos)
+        self.assertEqual(_leer(self.descarga), datos)
+        self.assertEqual(self.descarga.resultado_nombre, 'resultado.json')
+        self.assertEqual(self.descarga.resultado_resumen, '1 registros descargados.')
         self.assertTrue(self.descarga.fecha_descarga)
         llamada = [c for c in obj.execute_kw.call_args_list if c.args[4] == 'search_read'][0]
         self.assertEqual(llamada.args[6]['fields'], ['name'])
@@ -85,12 +95,13 @@ class TestConexionIncomel(TransactionCase):
         with patch(PROXY, side_effect=factory):
             self.descarga.action_descargar()
         self.assertEqual(self.descarga.state, 'fallida')
-        self.assertIn('Boom', self.descarga.resultado)
-        self.assertNotIn('api_key', self.descarga.resultado)
+        self.assertIn('Boom', self.descarga.resultado_resumen)
+        self.assertNotIn('api_key', self.descarga.resultado_resumen)
+        self.assertFalse(self.descarga.resultado)
 
     def test_cargar_crea_registros(self):
-        self.descarga.write({'state': 'obtenido', 'resultado': json.dumps(
-            [{'id': 5, 'name': 'Etiqueta INCOMEL T11', 'color': 3}])})
+        self.descarga.write({'state': 'obtenido', 'resultado': base64.b64encode(
+            json.dumps([{'id': 5, 'name': 'Etiqueta INCOMEL T11', 'color': 3}]).encode())})
         self.descarga.action_cargar()
         self.assertEqual(self.descarga.state, 'cargado')
         self.assertTrue(self.env['res.partner.category'].search(
@@ -101,7 +112,7 @@ class TestConexionIncomel(TransactionCase):
             self.descarga.action_cargar()
 
     def test_cargar_json_invalido_no_cambia_estado(self):
-        self.descarga.write({'state': 'obtenido', 'resultado': 'no es json'})
+        self.descarga.write({'state': 'obtenido', 'resultado': base64.b64encode(b'no es json')})
         with self.assertRaises(UserError):
             self.descarga.action_cargar()
         self.assertEqual(self.descarga.state, 'obtenido')
@@ -169,7 +180,7 @@ class TestConexionIncomel(TransactionCase):
         with patch(PROXY, side_effect=fabrica):
             self.env['conexion.incomel.descarga']._cron_descarga_recurrente()
         self.assertEqual(mala.state, 'fallida')
-        self.assertTrue(mala.resultado)
+        self.assertTrue(mala.resultado_resumen)
         self.assertEqual(self.descarga.state, 'cargado')
 
     def test_cron_falla_la_carga_deja_error_en_el_registro(self):
@@ -180,4 +191,99 @@ class TestConexionIncomel(TransactionCase):
                 side_effect=ValueError('boom')):
             self.env['conexion.incomel.descarga']._cron_descarga_recurrente()
         self.assertEqual(self.descarga.state, 'fallida')
-        self.assertIn('boom', self.descarga.resultado)
+        self.assertIn('boom', self.descarga.resultado_resumen)
+
+    # ------------------------------------------------------------ versión 1.2
+    def test_v12_resultado_es_archivo(self):
+        campo = self.env['conexion.incomel.descarga']._fields['resultado']
+        self.assertEqual(campo.type, 'binary')
+        self.assertTrue(campo.attachment)
+
+    def test_v12_cargar_sin_archivo(self):
+        self.descarga.state = 'obtenido'
+        with self.assertRaisesRegex(UserError, 'No hay un archivo'):
+            self.descarga.action_cargar()
+
+    def test_v12_volver_a_obtener_sobrescribe(self):
+        factory, _, _ = _proxies(search_read=[{'id': 1, 'name': 'Uno'}])
+        with patch(PROXY, side_effect=factory):
+            self.descarga.action_descargar()
+        self.assertEqual(self.descarga.state, 'obtenido')
+        factory, _, _ = _proxies(search_read=[{'id': 1, 'name': 'Uno'}, {'id': 2, 'name': 'Dos'}])
+        with patch(PROXY, side_effect=factory):
+            self.descarga.action_descargar()          # permitido desde «Datos obtenidos»
+        self.assertEqual(self.descarga.state, 'obtenido')
+        self.assertEqual(len(_leer(self.descarga)), 2)
+        self.assertEqual(self.descarga.resultado_resumen, '2 registros descargados.')
+
+    def test_v12_no_se_vuelve_a_obtener_si_ya_se_cargo(self):
+        self.descarga.state = 'cargado'
+        with self.assertRaises(UserError):
+            self.descarga.action_descargar()
+
+    def test_v12_falla_al_volver_a_obtener_descarta_el_archivo(self):
+        factory, _, _ = _proxies(search_read=[{'id': 1, 'name': 'Uno'}])
+        with patch(PROXY, side_effect=factory):
+            self.descarga.action_descargar()
+        factory, _, _ = _proxies(fail=xmlrpc.client.Fault(1, 'Boom'))
+        with patch(PROXY, side_effect=factory):
+            self.descarga.action_descargar()
+        self.assertEqual(self.descarga.state, 'fallida')
+        self.assertFalse(self.descarga.resultado)
+
+    def test_v12_omitir_no_visibles_agrega_el_campo_al_dominio(self):
+        self.conexion.campo_visibilidad_crm = ' x_no_crm '
+        self.descarga.omitir_no_visibles_crm = True
+        factory, _, obj = _proxies(search_read=[])
+        with patch(PROXY, side_effect=factory):
+            self.descarga.action_descargar()
+        llamada = [c for c in obj.execute_kw.call_args_list if c.args[4] == 'search_read'][0]
+        self.assertEqual(llamada.args[5], [[('name', 'ilike', 'a'), ('x_no_crm', '=', False)]])
+        # el dominio guardado no cambia
+        self.assertEqual(self.descarga.domain, "[('name', 'ilike', 'a')]")
+
+    def test_v12_omitir_con_dominio_vacio_y_con_o(self):
+        self.conexion.campo_visibilidad_crm = 'x_no_crm'
+        self.descarga.omitir_no_visibles_crm = True
+        self.descarga.domain = '[]'
+        self.assertEqual(self.descarga._dominio_descarga(), [('x_no_crm', '=', False)])
+        self.descarga.domain = "['|', ('a', '=', 1), ('b', '=', 2)]"
+        self.assertEqual(self.descarga._dominio_descarga(),
+                         ['|', ('a', '=', 1), ('b', '=', 2), ('x_no_crm', '=', False)])
+
+    def test_v12_omitir_sin_campo_configurado_da_error_claro(self):
+        self.descarga.omitir_no_visibles_crm = True
+        factory, _, obj = _proxies()
+        with patch(PROXY, side_effect=factory):
+            with self.assertRaisesRegex(UserError, 'campo de visibilidad'):
+                self.descarga.action_descargar()
+        self.assertEqual(self.descarga.state, 'borrador')
+        self.assertFalse([c for c in obj.execute_kw.call_args_list if c.args[4] == 'search_read'])
+
+    def test_v12_sin_omitir_no_se_toca_el_dominio(self):
+        self.conexion.campo_visibilidad_crm = 'x_no_crm'
+        self.assertFalse(self.descarga.omitir_no_visibles_crm)
+        self.assertEqual(self.descarga._dominio_descarga(), [('name', 'ilike', 'a')])
+
+    def test_v12_migracion_convierte_texto_a_archivo(self):
+        ruta = os.path.join(os.path.dirname(os.path.dirname(__file__)),
+                            'migrations', '19.0.1.2.0', 'post-migrate.py')
+        spec = importlib.util.spec_from_file_location('post_migrate_1_2_0', ruta)
+        modulo = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modulo)
+        ok = self.descarga.copy({'name': 'Vieja ok', 'state': 'obtenido'})
+        mala = self.descarga.copy({'name': 'Vieja fallida', 'state': 'fallida'})
+        cr = self.env.cr
+        cr.execute('ALTER TABLE conexion_incomel_descarga ADD COLUMN resultado text')
+        cr.execute('UPDATE conexion_incomel_descarga SET resultado = %s WHERE id = %s',
+                   (json.dumps([{'id': 1, 'name': 'Ñandú'}, {'id': 2}], ensure_ascii=False), ok.id))
+        cr.execute('UPDATE conexion_incomel_descarga SET resultado = %s WHERE id = %s',
+                   ('No se pudo conectar', mala.id))
+        modulo.migrate(cr, '19.0.1.1.0')
+        ok.invalidate_recordset()
+        mala.invalidate_recordset()
+        self.assertEqual(_leer(ok), [{'id': 1, 'name': 'Ñandú'}, {'id': 2}])
+        self.assertEqual((ok.resultado_nombre, ok.resultado_resumen), ('resultado.json', '2 registros descargados.'))
+        self.assertFalse(mala.resultado)
+        self.assertEqual(mala.resultado_resumen, 'No se pudo conectar')
+        modulo.migrate(cr, '19.0.1.1.0')   # segunda vez: no hace nada
