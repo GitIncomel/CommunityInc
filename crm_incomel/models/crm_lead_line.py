@@ -37,6 +37,7 @@ class CrmLeadLine(models.Model):
         string='Total con impuestos', compute='_compute_amount', store=True)
 
     barcode = fields.Char(string='Cod. Barras', related='product_id.barcode', readonly=True)
+    chasis = fields.Char(string='Chasis', readonly=True, copy=True)
     disponible = fields.Float(string='Disponible', readonly=True, digits='Product Unit')
     warehouse_id = fields.Many2one('stock.warehouse', string='Almacén', check_company=True)
 

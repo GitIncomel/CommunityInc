@@ -19,6 +19,8 @@
                 <group name="incomel_precios">
                     <group>
                         <field name="pricelist_id" options="{'no_create': True}"
+                               readonly="remote_order_id or line_ids"/>
+                        <field name="almacen_id" options="{'no_create': True}"
                                readonly="remote_order_id"/>
                     </group>
                     <group>
@@ -37,6 +39,7 @@
                             <field name="company_id" column_invisible="True"/>
                             <field name="currency_id" column_invisible="True"/>
                             <field name="product_id" options="{'no_create': True}"/>
+                            <field name="chasis"/>
                             <field name="barcode" optional="show"/>
                             <field name="name" widget="text" optional="show"/>
                             <field name="product_uom_qty"/>
@@ -62,6 +65,7 @@
                             <field name="company_id" column_invisible="True"/>
                             <field name="currency_id" column_invisible="True"/>
                             <field name="product_id" readonly="1"/>
+                            <field name="chasis"/>
                             <field name="barcode" optional="show"/>
                             <field name="name" widget="text" optional="show"/>
                             <field name="product_uom_qty"/>

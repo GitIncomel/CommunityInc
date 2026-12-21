@@ -1,6 +1,6 @@
 {
     'name': 'CRM Incomel',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.3.1',
     'category': 'Sales/CRM',
     'summary': 'Lista de precios y líneas de venta en oportunidades; confirma la venta en el Odoo de Incomel',
     'description': """

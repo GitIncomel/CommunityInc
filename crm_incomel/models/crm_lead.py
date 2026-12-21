@@ -17,6 +17,7 @@ PARAM_CONEXION = 'crm_incomel.conexion_id'
 PARAM_API_URL = 'crm_incomel.api_url'
 PARAM_API_USER = 'crm_incomel.api_user'
 PARAM_API_PASSWORD = 'crm_incomel.api_password'
+PARAM_ENVIAR_ALMACEN = 'crm_incomel.enviar_almacen'
 API_TIMEOUT = 20
 _TOKEN_CACHE = {}  # (url, usuario, hash de la clave) -> (token, vence_en); solo en memoria
 
@@ -31,6 +32,9 @@ class CrmLead(models.Model):
     currency_id = fields.Many2one(
         'res.currency', string='Moneda', related='pricelist_id.currency_id',
         store=True, readonly=True)
+    almacen_id = fields.Many2one(
+        'stock.warehouse', string='Almacén', check_company=True, tracking=True,
+        domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
     line_ids = fields.One2many('crm.lead.line', 'lead_id', string='Líneas de la venta', copy=True)
     amount_untaxed_lines = fields.Monetary(
         string='Base imponible', compute='_compute_amount_lines', currency_field='currency_id')
@@ -43,6 +47,9 @@ class CrmLead(models.Model):
     @api.depends('partner_id', 'company_id')
     def _compute_pricelist_id(self):
         for lead in self:
+            if lead.line_ids and lead.pricelist_id:
+                # Con líneas la lista de precios queda fija (campo de solo lectura).
+                continue
             if lead.partner_id:
                 partner = lead.partner_id.with_company(lead.company_id or self.env.company)
                 lead.pricelist_id = partner.property_product_pricelist
@@ -141,13 +148,17 @@ class CrmLead(models.Model):
         """Quita el sufijo de moneda « (GTQ)» del final del nombre de la lista local."""
         return re.sub(r'\s*\([A-Za-z]{3}\)\s*$', '', nombre or '').strip()
 
-    def _incomel_get_precio_ubicaciones(self, pricelist, barcode, qty):
+    def _incomel_get_precio_ubicaciones(self, pricelist, barcode, qty, almacen=None):
         """ÚNICO punto de conexión con la API de Incomel (GET /precio_producto_ubicaciones).
+
+        `almacen`: código del almacén (stock.warehouse.code) o None. Solo se envía a la API,
+        como parámetro opcional `almacen`, si el ajuste «Enviar almacén a la API» está activo
+        (el contrato actual de la API no lo define).
 
         Salida:
             {'price': float,
              'ubicaciones': [{'almacen_codigo': str, 'almacen_nombre': str,
-                              'disponible': float, 'precio': float}, ...]}
+                              'disponible': float, 'precio': float, 'chasis': str}, ...]}
         """
         url, usuario, clave = self._incomel_api_config()
         params = {
@@ -155,6 +166,9 @@ class CrmLead(models.Model):
             'codigo_barras': barcode,
             'cantidad': qty,
         }
+        enviar = self.env['ir.config_parameter'].sudo().get_param(PARAM_ENVIAR_ALMACEN)
+        if almacen and enviar:
+            params['almacen'] = almacen
         resp = None
         for intento in (1, 2):
             token = self._incomel_api_token(url, usuario, clave, forzar=intento == 2)
@@ -190,6 +204,8 @@ class CrmLead(models.Model):
                 'almacen_nombre': fila.get('ubicacion') or '',
                 'disponible': fila.get('stock') or 0.0,
                 'precio': fila.get('precio') if fila.get('precio') is not None else precio_general,
+                # La API manda «numeros_chasis» (lista) solo para ciertos productos.
+                'chasis': ', '.join(str(c) for c in (fila.get('numeros_chasis') or []) if c),
             } for fila in datos.get('result') or []],
         }
 

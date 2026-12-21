@@ -33,6 +33,10 @@
                                 <label for="crm_incomel_api_password" class="col-lg-3 o_light_label"/>
                                 <field name="crm_incomel_api_password" password="True"/>
                             </div>
+                            <div class="row mt8">
+                                <label for="crm_incomel_enviar_almacen" class="col-lg-3 o_light_label"/>
+                                <field name="crm_incomel_enviar_almacen"/>
+                            </div>
                         </div>
                     </setting>
                 </block>

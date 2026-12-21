@@ -314,7 +314,7 @@ class TestDisponibilidadIncomel(TransactionCase):
         wiz = self._wizard()
         with patch(ADAPTADOR, return_value=self.respuesta) as mock:
             wiz.action_consultar_disponibilidad()
-        mock.assert_called_once_with(self.pricelist, '7501234567890', 2.0)
+        mock.assert_called_once_with(self.pricelist, '7501234567890', 2.0, None)
         self.assertEqual(wiz.price, 55.5)
         self.assertEqual(len(wiz.resultado_ids), 3)
         por_codigo = {r.almacen_codigo: r for r in wiz.resultado_ids}
@@ -386,7 +386,7 @@ class TestDisponibilidadIncomel(TransactionCase):
         self.assertEqual(res['price'], 1999.0)
         self.assertEqual(res['ubicaciones'][1], {
             'almacen_codigo': 'JESCU', 'almacen_nombre': 'JAPON ESCUINTLA',
-            'disponible': 5.0, 'precio': 1899.0})
+            'disponible': 5.0, 'precio': 1899.0, 'chasis': ''})
 
     def test_api_url_configurada_y_token_en_cache(self):
         self._api(url='https://api.example.com/api/v1/')
@@ -469,3 +469,125 @@ class TestDisponibilidadIncomel(TransactionCase):
         linea = self.lead.line_ids
         self.assertEqual((linea.price_unit, linea.disponible, linea.warehouse_id),
                          (1899.0, 5.0, wh))
+
+    # ------------------------------------------------------------ parte 4 (1.3.0)
+    def test_p4_lista_de_precios_queda_fija_con_lineas(self):
+        lista2 = self.env['product.pricelist'].create({'name': 'Otra lista'})
+        lead = self.env['crm.lead'].create({
+            'name': 'Sin líneas', 'type': 'opportunity', 'pricelist_id': self.pricelist.id,
+            'partner_id': self.env['res.partner'].create({'name': 'Cli P4'}).id})
+        lead.partner_id.property_product_pricelist = lista2
+        lead._compute_pricelist_id()
+        self.assertEqual(lead.pricelist_id, lista2)           # sin líneas sigue al cliente
+        self.env['crm.lead.line'].create({'lead_id': lead.id, 'product_id': self.producto.id})
+        lead.partner_id.property_product_pricelist = self.pricelist
+        lead._compute_pricelist_id()
+        self.assertEqual(lead.pricelist_id, lista2)           # con líneas ya no cambia solo
+
+    def test_p4_vista_lista_de_precios_solo_lectura_con_lineas(self):
+        vista = self.env.ref('crm_incomel.crm_lead_view_form_incomel')
+        self.assertIn('readonly="remote_order_id or line_ids"', vista.arch_db)
+
+    def test_p4_almacen_en_oportunidad(self):
+        self.lead.almacen_id = self.wh1
+        self.assertEqual(self.lead.almacen_id, self.wh1)
+        self.assertEqual(self.env['crm.lead']._fields['almacen_id'].comodel_name, 'stock.warehouse')
+        self.assertEqual(self.env['crm.lead']._fields['almacen_id'].string, 'Almacén')
+
+    def test_p4_chasis_solo_lectura_en_la_linea(self):
+        campo = self.env['crm.lead.line']._fields['chasis']
+        self.assertEqual((campo.type, campo.string, campo.readonly), ('char', 'Chasis', True))
+        arch = self.env.ref('crm_incomel.crm_lead_view_form_incomel').arch_db
+        self.assertEqual(arch.count('<field name="chasis"/>'), 2)
+        self.assertLess(arch.index('name="product_id"'), arch.index('name="chasis"'))
+        self.assertLess(arch.index('name="chasis"'), arch.index('name="barcode"'))
+
+    def test_p4_wizard_toma_el_almacen_de_la_oportunidad(self):
+        self.assertFalse(self._wizard().almacen_id)
+        self.lead.almacen_id = self.wh2
+        wiz = self._wizard()
+        self.assertEqual(wiz.almacen_id, self.wh2)
+        wiz.almacen_id = self.wh1                      # editable en el asistente
+        self.assertEqual(wiz.almacen_id, self.wh1)
+        self.assertEqual(self.lead.almacen_id, self.wh2)
+        arch = self.env.ref('crm_incomel.crm_lead_disponibilidad_wizard_form').arch_db
+        self.assertIn('name="almacen_id" widget="radio"', arch)
+
+    def test_p4_wizard_quitar_almacen(self):
+        self.lead.almacen_id = self.wh2
+        wiz = self._wizard()
+        wiz.action_quitar_almacen()
+        self.assertFalse(wiz.almacen_id)
+
+    def test_p4_consulta_envia_el_codigo_del_almacen_al_adaptador(self):
+        self.lead.almacen_id = self.wh1
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self.respuesta) as mock:
+            wiz.action_consultar_disponibilidad()
+        mock.assert_called_once_with(self.pricelist, '7501234567890', 2.0, 'BN')
+
+    def test_p4_filtra_filas_al_almacen_elegido(self):
+        self.lead.almacen_id = self.wh2
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self.respuesta):
+            wiz.action_consultar_disponibilidad()
+        self.assertEqual(wiz.resultado_ids.mapped('warehouse_id'), self.wh2)
+        self.assertEqual(len(wiz.resultado_ids), 1)
+
+    def test_p4_sin_existencias_en_el_almacen_elegido(self):
+        otro = self.env['stock.warehouse'].create({'name': 'Bodega Este', 'code': 'BE'})
+        self.lead.almacen_id = otro
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self.respuesta):
+            with self.assertRaisesRegex(UserError, 'no reportó existencias'):
+                wiz.action_consultar_disponibilidad()
+
+    def test_p4_parametro_almacen_solo_con_el_ajuste_activo(self):
+        self._api()
+        params = self.env['ir.config_parameter'].sudo()
+        http = _http(post=[_resp(200, {'access_token': 'T', 'expires_in': 3600})],
+                     get=[_resp(200, MUESTRA), _resp(200, MUESTRA), _resp(200, MUESTRA)])
+        with patch(HTTP, http):
+            params.set_param('crm_incomel.enviar_almacen', '')
+            self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, 'BN')
+            self.assertNotIn('almacen', http.get.call_args[1]['params'])
+            params.set_param('crm_incomel.enviar_almacen', 'True')
+            self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, 'BN')
+            self.assertEqual(http.get.call_args[1]['params']['almacen'], 'BN')
+            self.assertEqual(http.get.call_args[1]['params']['cantidad'], 1.0)
+            self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, None)
+            self.assertNotIn('almacen', http.get.call_args[1]['params'])
+        params.set_param('crm_incomel.enviar_almacen', '')
+
+    def test_p4_ajuste_enviar_almacen_se_guarda(self):
+        ajustes = self.env['res.config.settings'].create({'crm_incomel_enviar_almacen': True})
+        ajustes.set_values()
+        self.assertTrue(self.env['ir.config_parameter'].sudo().get_param('crm_incomel.enviar_almacen'))
+        ajustes.crm_incomel_enviar_almacen = False
+        ajustes.set_values()
+        self.assertFalse(self.env['ir.config_parameter'].sudo().get_param('crm_incomel.enviar_almacen'))
+
+    def test_p4_chasis_de_la_api_llega_a_la_linea(self):
+        muestra = {'precio': 10.0, 'result': [
+            dict(MUESTRA['result'][0], numeros_chasis=['CH-001', 'CH-002'], codigo_corto_ubicacion='BN'),
+            dict(MUESTRA['result'][1], codigo_corto_ubicacion='BS')]}   # sin «numeros_chasis»
+        self._api()
+        http = _http(post=[_resp(200, {'access_token': 'T', 'expires_in': 3600})],
+                     get=[_resp(200, muestra)])
+        wiz = self._wizard()
+        with patch(HTTP, http):
+            wiz.action_consultar_disponibilidad()
+        por_codigo = {r.almacen_codigo: r for r in wiz.resultado_ids}
+        self.assertEqual(por_codigo['BN'].chasis, 'CH-001, CH-002')
+        self.assertFalse(por_codigo['BS'].chasis)
+        wiz.resultado_elegido_id = por_codigo['BN']
+        wiz.action_agregar_linea()
+        self.assertEqual(self.lead.line_ids.chasis, 'CH-001, CH-002')
+
+    def test_p4_linea_sin_chasis_queda_vacia(self):
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self.respuesta):
+            wiz.action_consultar_disponibilidad()
+        wiz.resultado_elegido_id = wiz.resultado_ids.filtered(lambda r: r.almacen_codigo == 'BN')
+        wiz.action_agregar_linea()
+        self.assertFalse(self.lead.line_ids.chasis)
