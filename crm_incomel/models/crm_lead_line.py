@@ -1,4 +1,5 @@
 from odoo import api, fields, models
+from odoo.exceptions import UserError
 
 
 class CrmLeadLine(models.Model):
@@ -105,3 +106,29 @@ class CrmLeadLine(models.Model):
                 subtotal = currency.round(price * line.product_uom_qty)
                 line.price_subtotal = subtotal
                 line.price_total = subtotal
+
+    def _incomel_bloqueada(self):
+        return not self.env.context.get('incomel_forzar') and any(
+            l.lead_id.estado_venta == 'confirmado' for l in self)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.context.get('incomel_forzar'):
+            leads = self.env['crm.lead'].browse(
+                [v['lead_id'] for v in vals_list if v.get('lead_id')])
+            if any(l.estado_venta == 'confirmado' for l in leads):
+                raise UserError('La venta ya está Confirmada en Incomel: las líneas enviadas '
+                                'no se pueden modificar.')
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if self._incomel_bloqueada():
+            raise UserError('La venta ya está Confirmada en Incomel: las líneas enviadas '
+                            'no se pueden modificar.')
+        return super().write(vals)
+
+    def unlink(self):
+        if self._incomel_bloqueada():
+            raise UserError('La venta ya está Confirmada en Incomel: las líneas enviadas '
+                            'no se pueden eliminar.')
+        return super().unlink()

@@ -43,6 +43,27 @@
                             </div>
                         </div>
                     </setting>
+                    <setting string="Campos de la orden en Incomel" id="crm_incomel_campos"
+                             help="Solo si la detección automática no encuentra los campos.">
+                        <div class="content-group">
+                            <div class="row mt8">
+                                <label for="crm_incomel_campo_linea_almacen" class="col-lg-3 o_light_label"/>
+                                <field name="crm_incomel_campo_linea_almacen"/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="crm_incomel_campo_linea_chasis" class="col-lg-3 o_light_label"/>
+                                <field name="crm_incomel_campo_linea_chasis"/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="crm_incomel_campo_netfinance" class="col-lg-3 o_light_label"/>
+                                <field name="crm_incomel_campo_netfinance"/>
+                            </div>
+                            <div class="row mt8">
+                                <label for="crm_incomel_palabra_credito" class="col-lg-3 o_light_label"/>
+                                <field name="crm_incomel_palabra_credito"/>
+                            </div>
+                        </div>
+                    </setting>
                 </block>
             </xpath>
         </field>

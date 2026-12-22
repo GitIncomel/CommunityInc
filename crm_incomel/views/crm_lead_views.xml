@@ -9,21 +9,36 @@
             <xpath expr="//header" position="inside">
                 <field name="conexion_incomel_activa" invisible="1"/>
                 <field name="remote_order_id" invisible="1"/>
+                <field name="es_lista_credito" invisible="1"/>
                 <button name="action_confirmar_venta_incomel" type="object" string="Confirmar venta"
                         class="btn-primary"
-                        invisible="not conexion_incomel_activa or remote_order_id or type == 'lead' or not active"
+                        invisible="not conexion_incomel_activa or remote_order_id or estado_venta == 'confirmado' or type == 'lead' or not active"
                         confirm="Se creará una orden de venta en el Odoo de Incomel con las líneas de esta oportunidad. ¿Continuar?"/>
+            </xpath>
+            <!-- Aviso de envío fallido -->
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="alert alert-danger" role="alert" invisible="estado_venta != 'fallido'">
+                    <strong>El último envío a Incomel falló:</strong>
+                    <field name="error_envio" readonly="1" nolabel="1"/>
+                </div>
             </xpath>
             <!-- Lista de precios y moneda en la parte superior -->
             <xpath expr="//div[hasclass('oe_title')]" position="after">
                 <group name="incomel_precios">
                     <group>
                         <field name="pricelist_id" options="{'no_create': True}"
-                               readonly="remote_order_id or line_ids"/>
+                               readonly="remote_order_id or estado_venta == 'confirmado' or line_ids"/>
                         <field name="almacen_id" options="{'no_create': True}"
-                               readonly="remote_order_id"/>
+                               readonly="remote_order_id or estado_venta == 'confirmado'"/>
+                        <field name="netfinance_auth" invisible="not es_lista_credito"
+                               readonly="remote_order_id or estado_venta == 'confirmado'"/>
                     </group>
                     <group>
+                        <field name="estado_venta" widget="badge"
+                               decoration-success="estado_venta == 'confirmado'"
+                               decoration-danger="estado_venta == 'fallido'"
+                               decoration-info="estado_venta == 'borrador'"
+                               invisible="type == 'lead'"/>
                         <field name="numero_lead"/>
                         <field name="currency_id"/>
                         <field name="remote_order_name" invisible="not remote_order_id"/>
@@ -34,7 +49,7 @@
             <xpath expr="//page[@name='internal_notes']" position="before">
                 <page string="Líneas de la venta" name="lineas_venta" invisible="type == 'lead'">
                     <!-- Conexión inactiva: captura normal en la lista -->
-                    <field name="line_ids" readonly="remote_order_id" invisible="conexion_incomel_activa">
+                    <field name="line_ids" readonly="remote_order_id or estado_venta == 'confirmado'" invisible="conexion_incomel_activa">
                         <list string="Líneas de la venta" editable="bottom">
                             <field name="sequence" widget="handle"/>
                             <field name="company_id" column_invisible="True"/>
@@ -56,11 +71,11 @@
                         </list>
                     </field>
                     <!-- Conexión activa: el producto se agrega con el asistente de disponibilidad -->
-                    <div invisible="not conexion_incomel_activa or remote_order_id" class="mb-2">
+                    <div invisible="not conexion_incomel_activa or remote_order_id or estado_venta == 'confirmado'" class="mb-2">
                         <button name="action_abrir_disponibilidad_incomel" type="object"
                                 string="Agregar producto" class="btn-secondary"/>
                     </div>
-                    <field name="line_ids" readonly="remote_order_id" invisible="not conexion_incomel_activa">
+                    <field name="line_ids" readonly="remote_order_id or estado_venta == 'confirmado'" invisible="not conexion_incomel_activa">
                         <list string="Líneas de la venta" editable="bottom" create="0">
                             <field name="sequence" widget="handle"/>
                             <field name="company_id" column_invisible="True"/>

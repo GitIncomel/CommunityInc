@@ -41,7 +41,8 @@
                             <field name="warehouse_id"/>
                         </list>
                     </field>
-                    <field name="resultado_elegido_id" options="{'no_create': True, 'no_open': True}"
+                    <field name="resultado_elegido_id" widget="radio"
+                           options="{'no_create': True, 'no_open': True}"
                            required="consultado"/>
                 </group>
                 <footer>

@@ -132,8 +132,30 @@ class DescargaIncomel(models.Model):
         return True
 
     # --------------------------------------------------------------------- carga
+    @api.model
+    def _adaptar_version(self, modelo_nombre, registro):
+        """Adapta un registro de un Odoo remoto más antiguo (17) a los campos de Odoo 19.
+
+        Devuelve una copia. Los campos que no existen aquí se ignoran más adelante.
+        """
+        registro = dict(registro)
+        if modelo_nombre in ('product.template', 'product.product'):
+            # v17: type/detailed_type = consu|service|product. v19: type = consu|service|combo
+            # y «product» pasó a ser type=consu + is_storable (inventario).
+            tipo = registro.pop('detailed_type', None) or registro.get('type')
+            if tipo == 'product':
+                registro['type'] = 'consu'
+                registro['is_storable'] = True
+            elif tipo in ('consu', 'service', 'combo'):
+                registro['type'] = tipo
+            else:
+                registro.pop('type', None)
+            registro.pop('uom_po_id', None)
+        return registro
+
     def _preparar_valores(self, registro, modelo, avisos):
         """Convierte un registro remoto en valores de create() locales."""
+        registro = self._adaptar_version(modelo._name, registro)
         campos = modelo._fields
         vals = {}
         for nombre, valor in registro.items():
@@ -157,6 +179,14 @@ class DescargaIncomel(models.Model):
                 if not encontrado:
                     avisos.add('%s: no se encontró «%s»' % (campo.string, nombre_rel))
                 continue
+            if campo.type == 'selection' and valor not in (False, None, ''):
+                try:
+                    permitidos = {k for k, _v in campo._description_selection(self.env)}
+                except Exception:  # noqa: BLE001
+                    permitidos = None
+                if permitidos is not None and valor not in permitidos:
+                    avisos.add('%s: valor «%s» no válido aquí, se omitió' % (campo.string, valor))
+                    continue
             if campo.type != 'boolean' and (valor is False or valor is None or valor == ''):
                 continue  # un valor remoto vacío nunca pisa el dato local
             vals[nombre] = valor
@@ -172,13 +202,22 @@ class DescargaIncomel(models.Model):
         return self.env.company
 
     def _buscar_almacen(self, modelo, registro):
-        """Almacén local con el mismo nombre en la misma compañía (incluye archivados)."""
-        nombre = (registro.get('name') or '').strip()
-        if not nombre:
-            return modelo.browse()
-        return modelo.with_context(active_test=False).search(
-            [('name', '=', nombre),
-             ('company_id', '=', self._compania_almacen(registro).id)], order='id', limit=1)
+        """Almacén local con el mismo CÓDIGO en la misma compañía (incluye archivados).
+
+        El código se recorta a 5 caracteres, como lo hace Odoo 19. Solo si el remoto no trae
+        código se usa el nombre como último recurso.
+        """
+        compania = self._compania_almacen(registro)
+        codigo = (registro.get('code') or '').strip()[:5]
+        dominio = [('company_id', '=', compania.id)]
+        if codigo:
+            dominio.append(('code', '=', codigo))
+        else:
+            nombre = (registro.get('name') or '').strip()
+            if not nombre:
+                return modelo.browse()
+            dominio.append(('name', '=', nombre))
+        return modelo.with_context(active_test=False).search(dominio, order='id', limit=1)
 
     def _codigo_almacen_libre(self, modelo, codigo, compania, excluir=None):
         """Devuelve un código de almacén (máx. 5 caracteres) que no esté usado en la compañía."""
@@ -215,22 +254,31 @@ class DescargaIncomel(models.Model):
         return modelo.browse()
 
     def _ajustar_almacen(self, modelo, registro, vals, existente):
-        """Evita el error de duplicados de stock.warehouse (nombre y código únicos por compañía).
+        """Evita errores de stock.warehouse (nombre y código únicos por compañía, archivado).
 
-        - Existente (mismo nombre y compañía): se actualiza; la compañía no se cambia.
-        - Nuevo: se crea en la compañía del remoto (o la actual) y, si su código ya lo usa
-          otro almacén de esa compañía, se le asigna un código libre.
+        - Existente (mismo código y compañía): solo se actualiza (nombre, etc.); el código y
+          la compañía no se cambian.
+        - Nuevo: se crea en la compañía del remoto (o la actual).
+        - Nunca se archiva un almacén local (Odoo no deja si tiene ubicaciones por defecto).
+        - Si el nombre ya lo usa otro almacén de la compañía, se le agrega el código.
         """
+        if vals.get('active') is False:
+            vals.pop('active')
+        compania = existente.company_id if existente else self._compania_almacen(registro)
         if existente:
             vals.pop('company_id', None)
-            if 'code' in vals:
-                vals['code'] = self._codigo_almacen_libre(
-                    modelo, vals['code'], existente.company_id, excluir=existente)
+            vals.pop('code', None)
         else:
-            compania = self._compania_almacen(registro)
             vals['company_id'] = compania.id
             vals['code'] = self._codigo_almacen_libre(
                 modelo, vals.get('code') or registro.get('code') or registro.get('name'), compania)
+        nombre = (vals.get('name') or '').strip()
+        if nombre:
+            dominio = [('name', '=', nombre), ('company_id', '=', compania.id)]
+            if existente:
+                dominio.append(('id', '!=', existente.id))
+            if modelo.with_context(active_test=False).search(dominio, limit=1):
+                vals['name'] = '%s (%s)' % (nombre, vals.get('code') or existente.code)
 
     def _cargar(self):
         """Crea o actualiza los registros locales a partir de «resultado».

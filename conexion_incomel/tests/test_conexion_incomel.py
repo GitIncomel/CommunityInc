@@ -355,12 +355,43 @@ class TestConexionIncomel(TransactionCase):
         self.assertEqual(Wh.search_count([]), antes)
         self.assertTrue(wh.exists())
 
-    def test_v14_almacen_nuevo_con_codigo_repetido_recibe_otro_codigo(self):
+    def test_v15_almacen_mismo_codigo_actualiza_nombre(self):
         Wh = self.env['stock.warehouse']
-        Wh.create({'name': 'Bodega Uno6', 'code': 'BU6'})
+        wh = Wh.create({'name': 'Bodega Uno7', 'code': 'BU7'})
+        antes = Wh.search_count([])
         creados, actualizados, _ = self._cargar_almacenes(
-            [{'id': 2, 'name': 'Bodega Dos6', 'code': 'BU6'}])
+            [{'id': 2, 'name': 'Bodega Renombrada7', 'code': 'BU7', 'active': False}])
+        self.assertEqual((creados, actualizados), (0, 1))
+        self.assertEqual(Wh.search_count([]), antes)
+        self.assertEqual(wh.name, 'Bodega Renombrada7')
+        self.assertEqual(wh.code, 'BU7')
+        self.assertTrue(wh.active)   # nunca se archiva
+
+    def test_v15_almacen_codigo_nuevo_se_crea(self):
+        creados, actualizados, _ = self._cargar_almacenes(
+            [{'id': 3, 'name': 'Bodega Nueva7', 'code': 'BN7'}])
         self.assertEqual((creados, actualizados), (1, 0))
-        nuevo = Wh.search([('name', '=', 'Bodega Dos6')])
-        self.assertEqual(len(nuevo), 1)
-        self.assertNotEqual(nuevo.code, 'BU6')
+
+    def test_v15_adaptar_producto_v17(self):
+        d = self.descarga
+        r = d._adaptar_version('product.template', {'name': 'X', 'detailed_type': 'product', 'type': 'product'})
+        self.assertEqual((r['type'], r['is_storable']), ('consu', True))
+        self.assertNotIn('detailed_type', r)
+        r = d._adaptar_version('product.template', {'type': 'service'})
+        self.assertEqual(r['type'], 'service')
+        self.assertNotIn('is_storable', r)
+
+    def test_v15_cargar_producto_v17_tipo_product(self):
+        import base64 as b64
+        descarga = self.env['conexion.incomel.descarga'].create({
+            'name': 'Prod', 'conexion_id': self.conexion.id,
+            'model_id': self.env['ir.model']._get('product.template').id,
+            'state': 'obtenido',
+            'resultado': b64.b64encode(json.dumps([{
+                'id': 9, 'name': 'Prod v17', 'default_code': 'P17-X', 'detailed_type': 'product',
+                'type': 'product', 'campo_que_no_existe': 5}]).encode())})
+        creados, _, _ = descarga._cargar()
+        self.assertEqual(creados, 1)
+        prod = self.env['product.template'].search([('default_code', '=', 'P17-X')])
+        self.assertEqual(prod.type, 'consu')
+        self.assertTrue(prod.is_storable)

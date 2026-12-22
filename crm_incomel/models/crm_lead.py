@@ -2,6 +2,7 @@ import hashlib
 import logging
 import re
 import time
+import unicodedata
 
 import requests
 
@@ -17,6 +18,21 @@ PARAM_CONEXION = 'crm_incomel.conexion_id'
 PARAM_API_URL = 'crm_incomel.api_url'
 PARAM_API_USER = 'crm_incomel.api_user'
 PARAM_API_PASSWORD = 'crm_incomel.api_password'
+PARAM_CAMPO_LINEA_ALMACEN = 'crm_incomel.campo_linea_almacen'
+PARAM_CAMPO_LINEA_CHASIS = 'crm_incomel.campo_linea_chasis'
+PARAM_CAMPO_NETFINANCE = 'crm_incomel.campo_netfinance_orden'
+PARAM_PALABRA_CREDITO = 'crm_incomel.palabra_lista_credito'
+PALABRA_CREDITO = 'CREDITO'
+# Nombres técnicos probables en el sale.order / sale.order.line de Incomel (Odoo 17, campos Studio).
+# Se usa el primero que exista; si ninguno, se busca por la etiqueta del campo. Se pueden fijar
+# en CRM > Configuración > Conexión Incomel (parámetros del sistema crm_incomel.campo_*).
+CANDIDATOS_LINEA_ALMACEN = ('warehouses_id', 'x_studio_almacen', 'x_almacen', 'x_studio_almacen_id', 'almacen_id',
+                            'warehouse_id')
+CANDIDATOS_LINEA_CHASIS = ('x_studio_chasis', 'x_chasis', 'x_studio_numero_chasis', 'chasis',
+                           'numero_chasis', 'x_studio_chasis_1')
+CANDIDATOS_NETFINANCE = ('char_autorization_netfinance', 'x_studio_nro_autorizacion_netfinance', 'x_studio_nro_autorizacion',
+                         'x_studio_numero_autorizacion_netfinance', 'x_nro_autorizacion_netfinance',
+                         'nro_autorizacion_netfinance', 'x_studio_autorizacion_netfinance')
 API_TIMEOUT = 20
 PRUEBA_TIMEOUT = 8  # segundos, solo para el botón «Probar conexión»
 _TOKEN_CACHE = {}  # (url, usuario, hash de la clave) -> (token, vence_en); solo en memoria
@@ -39,6 +55,22 @@ class CrmLead(models.Model):
         string='Número de lead', readonly=True, copy=False, index=True, tracking=True,
         help='Número consecutivo que se asigna al crear la oportunidad. '
              'Se envía a Incomel al confirmar la venta.')
+    netfinance_auth = fields.Char(
+        string='Nro Autorización Netfinance', copy=False, tracking=True,
+        help='Solo aplica cuando la lista de precios es CRÉDITO (GTQ). Se envía a Incomel '
+             'al confirmar la venta.')
+    es_lista_credito = fields.Boolean(
+        string='Lista de precios de crédito', compute='_compute_es_lista_credito',
+        help='Verdadero si el nombre de la lista de precios contiene «CRÉDITO» '
+             '(sin importar mayúsculas ni tildes).')
+    estado_venta = fields.Selection(
+        [('borrador', 'Borrador'), ('confirmado', 'Confirmado'), ('fallido', 'Fallido')],
+        string='Estado de la Venta', default='borrador', copy=False, tracking=True, index=True,
+        help='Borrador: aún no se envía. Confirmado: la orden se creó en Incomel y los datos '
+             'enviados ya no se pueden editar. Fallido: el último envío dio error (ver el mensaje).')
+    error_envio = fields.Text(
+        string='Error del último envío', readonly=True, copy=False,
+        help='Mensaje de error del último envío fallido a Incomel.')
     line_ids = fields.One2many('crm.lead.line', 'lead_id', string='Líneas de la venta', copy=True)
     amount_untaxed_lines = fields.Monetary(
         string='Base imponible', compute='_compute_amount_lines', currency_field='currency_id')
@@ -47,6 +79,33 @@ class CrmLead(models.Model):
     conexion_incomel_activa = fields.Boolean(compute='_compute_conexion_incomel_activa')
     remote_order_id = fields.Integer(string='ID de la orden en Incomel', readonly=True, copy=False)
     remote_order_name = fields.Char(string='Orden de venta en Incomel', readonly=True, copy=False)
+
+    # Datos que se envían a Incomel: quedan bloqueados cuando la venta está Confirmada.
+    _CAMPOS_ENVIADOS = ('partner_id', 'pricelist_id', 'almacen_id', 'netfinance_auth',
+                        'user_id', 'line_ids', 'numero_lead')
+
+    @staticmethod
+    def _normalizar(texto):
+        texto = unicodedata.normalize('NFKD', texto or '')
+        return ''.join(c for c in texto if not unicodedata.combining(c)).upper().strip()
+
+    @api.depends('pricelist_id.name')
+    def _compute_es_lista_credito(self):
+        palabra = self._normalizar(
+            self.env['ir.config_parameter'].sudo().get_param(PARAM_PALABRA_CREDITO)
+            or PALABRA_CREDITO)
+        for lead in self:
+            lead.es_lista_credito = bool(
+                lead.pricelist_id and palabra in self._normalizar(lead.pricelist_id.name))
+
+    def write(self, vals):
+        if not self.env.context.get('incomel_forzar') and any(c in vals for c in self._CAMPOS_ENVIADOS):
+            bloqueadas = self.filtered(lambda l: l.estado_venta == 'confirmado')
+            if bloqueadas:
+                raise UserError(
+                    'La venta ya está Confirmada en Incomel: los datos enviados no se pueden '
+                    'modificar (oportunidad %s).' % ', '.join(bloqueadas.mapped('display_name')))
+        return super().write(vals)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -337,6 +396,26 @@ class CrmLead(models.Model):
                 return linea.warehouse_id
         return self.env['stock.warehouse']
 
+    @classmethod
+    def _incomel_campo_remoto(cls, campos, configurado, candidatos, etiqueta_ok, tipos=None):
+        """Nombre del campo remoto: el configurado, el primer candidato que exista o el
+        primero cuya etiqueta cumpla `etiqueta_ok` (texto normalizado). '' si no hay."""
+        for nombre in ([configurado] if configurado else []) + list(candidatos):
+            if nombre in campos:
+                return nombre
+        for nombre, info in sorted(campos.items()):
+            if tipos and info.get('type') not in tipos:
+                continue
+            if etiqueta_ok(cls._normalizar(info.get('string') or '')):
+                return nombre
+        return ''
+
+    def _incomel_campo_netfinance(self, campos_orden):
+        param = self.env['ir.config_parameter'].sudo().get_param(PARAM_CAMPO_NETFINANCE)
+        return self._incomel_campo_remoto(
+            campos_orden, (param or '').strip(), CANDIDATOS_NETFINANCE,
+            lambda e: 'AUTORIZ' in e and 'NETFINANCE' in e, tipos=('char', 'text'))
+
     def _incomel_datos_extra_orden(self, remoto):
         """Datos adicionales de la orden (campos personalizados del Odoo de Incomel).
 
@@ -347,9 +426,17 @@ class CrmLead(models.Model):
             'x_studio_vendedor_crm': self.user_id.name or '',
             'x_studio_nit_vendendor_crm': self._incomel_nit_vendedor(),
         }
-        campos = remoto.execute('sale.order', 'fields_get', attributes=['type'])
+        campos = remoto.execute('sale.order', 'fields_get', attributes=['type', 'string'])
         valores = {k: v for k, v in deseados.items() if v and k in campos}
         faltantes = [k for k, v in deseados.items() if v and k not in campos]
+        # «Nro Autorización Netfinance»: solo con lista de crédito y con valor.
+        auth = (self.netfinance_auth or '').strip()
+        if self.es_lista_credito and auth:
+            campo = self._incomel_campo_netfinance(campos)
+            if campo:
+                valores[campo] = auth
+            else:
+                faltantes.append('Nro Autorización Netfinance')
         return valores, faltantes
 
     def _preparar_orden_remota(self, remoto):
@@ -390,7 +477,18 @@ class CrmLead(models.Model):
                 raise UserError(
                     'No se encontró el almacén «%s» en Incomel (se busca por código y luego por '
                     'nombre exacto). No se creó ninguna orden.' % almacen.display_name)
-        campos_linea = remoto.execute('sale.order.line', 'fields_get', attributes=['type'])
+        campos_linea = remoto.execute(
+            'sale.order.line', 'fields_get', attributes=['type', 'string', 'relation'])
+        params = self.env['ir.config_parameter'].sudo()
+        campo_alm = self._incomel_campo_remoto(
+            campos_linea, (params.get_param(PARAM_CAMPO_LINEA_ALMACEN) or '').strip(),
+            CANDIDATOS_LINEA_ALMACEN, lambda e: 'ALMACEN' in e,
+            tipos=('many2one', 'char'))
+        campo_chasis = self._incomel_campo_remoto(
+            campos_linea, (params.get_param(PARAM_CAMPO_LINEA_CHASIS) or '').strip(),
+            CANDIDATOS_LINEA_CHASIS, lambda e: 'CHASIS' in e, tipos=('char', 'text', 'many2one'))
+        self._incomel_avisos_envio = []
+        cache_almacenes = {}
         campo_uom = 'product_uom_id' if 'product_uom_id' in campos_linea else 'product_uom'
         lineas = []
         faltantes = []
@@ -417,6 +515,48 @@ class CrmLead(models.Model):
                     'unidad de medida')
                 if uom_remota:
                     vals[campo_uom] = uom_remota
+            chasis = (linea.chasis or '').strip()
+            if chasis:
+                if campo_chasis and campos_linea[campo_chasis].get('type') == 'many2one':
+                    # En Incomel x_studio_chasis es many2one a stock.lot: se busca el lote/serie
+                    # por nombre y producto (cada chasis por separado, se usa el primero).
+                    rel = campos_linea[campo_chasis].get('relation') or 'stock.lot'
+                    nombre = chasis.split(',')[0].strip()
+                    lote = self._buscar_uno(
+                        remoto, rel, [[('name', '=', nombre), ('product_id', '=', producto_remoto)],
+                                      [('name', '=', nombre)]], 'chasis')
+                    if lote:
+                        vals[campo_chasis] = lote
+                    elif 'Chasis %s' % nombre not in self._incomel_avisos_envio:
+                        self._incomel_avisos_envio.append('Chasis %s' % nombre)
+                elif campo_chasis:
+                    vals[campo_chasis] = chasis
+                elif 'Chasis' not in self._incomel_avisos_envio:
+                    self._incomel_avisos_envio.append('Chasis')
+            alm_linea = linea.warehouse_id or almacen
+            if alm_linea:
+                if not campo_alm:
+                    if 'Almacén de la línea' not in self._incomel_avisos_envio:
+                        self._incomel_avisos_envio.append('Almacén de la línea')
+                elif campos_linea[campo_alm].get('type') == 'many2one':
+                    if alm_linea.id not in cache_almacenes:
+                        doms = []
+                        if alm_linea.code:
+                            doms.append([('code', '=', alm_linea.code)])
+                        doms.append([('name', '=', alm_linea.name)])
+                        rel = campos_linea[campo_alm].get('relation') or 'stock.warehouse'
+                        if rel != 'stock.warehouse':
+                            doms = [[('name', '=', alm_linea.name)]]
+                        cache_almacenes[alm_linea.id] = self._buscar_uno(
+                            remoto, rel, doms, 'almacén')
+                    if cache_almacenes[alm_linea.id]:
+                        vals[campo_alm] = cache_almacenes[alm_linea.id]
+                    else:
+                        raise UserError(
+                            'No se encontró el almacén «%s» de la línea en Incomel. '
+                            'No se creó ninguna orden.' % alm_linea.display_name)
+                else:
+                    vals[campo_alm] = alm_linea.name
             lineas.append((0, 0, vals))
         if faltantes:
             raise UserError(
@@ -433,27 +573,49 @@ class CrmLead(models.Model):
             orden['warehouse_id'] = almacen_remoto
         return orden
 
+    def _incomel_marcar_fallido(self, mensaje):
+        """Deja la venta en Fallido con el mensaje visible. Se confirma en la base (no se
+        relanza el error, para que el cambio no se pierda)."""
+        self.with_context(incomel_forzar=True).write(
+            {'estado_venta': 'fallido', 'error_envio': mensaje})
+        self.message_post(body='El envío a Incomel falló: %s' % mensaje)
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': 'Confirmar venta',
+                'message': 'El envío a Incomel falló: %s' % mensaje,
+                'type': 'danger',
+                'sticky': True,
+                'next': {'type': 'ir.actions.client', 'tag': 'soft_reload'},
+            },
+        }
+
     def action_confirmar_venta_incomel(self):
         self.ensure_one()
-        if self.remote_order_id:
+        if self.remote_order_id or self.estado_venta == 'confirmado':
             raise UserError('Esta oportunidad ya generó la orden %s en Incomel.'
                             % (self.remote_order_name or self.remote_order_id))
         conexion = self._conexion_incomel()
-        remoto = conexion._cliente_remoto()
         try:
+            remoto = conexion._cliente_remoto()
             valores = self._preparar_orden_remota(remoto)
             extra, faltantes = self._incomel_datos_extra_orden(remoto)
+            faltantes = list(faltantes) + list(getattr(self, '_incomel_avisos_envio', []))
             valores.update(extra)
             orden_id = remoto.execute('sale.order', 'create', valores)
             nombre = remoto.execute('sale.order', 'read', [orden_id], fields=['name'])
-        except UserError:
-            raise
+        except UserError as exc:
+            return self._incomel_marcar_fallido(exc.args[0] if exc.args else str(exc))
         except Exception as exc:  # noqa: BLE001 - red, protocolo, credenciales
             _logger.info('CRM Incomel: oportunidad %s, error remoto: %s',
                          self.id, type(exc).__name__)
-            raise UserError('No se pudo crear la orden en Incomel: %s' % mensaje_error(exc))
+            return self._incomel_marcar_fallido(
+                'No se pudo crear la orden en Incomel: %s' % mensaje_error(exc))
         nombre = nombre[0]['name'] if nombre else str(orden_id)
-        self.write({'remote_order_id': orden_id, 'remote_order_name': nombre})
+        self.with_context(incomel_forzar=True).write({
+            'remote_order_id': orden_id, 'remote_order_name': nombre,
+            'estado_venta': 'confirmado', 'error_envio': False})
         aviso = ''
         if faltantes:
             aviso = (' No se enviaron estos campos porque no existen en Incomel: %s.'

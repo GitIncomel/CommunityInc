@@ -1,6 +1,6 @@
 {
     'name': 'Conexión INCOMEL',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'category': 'Sales/CRM',
     'summary': 'Conexión XML-RPC a otro Odoo para descargar y cargar información',
     'description': """

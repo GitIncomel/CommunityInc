@@ -25,7 +25,7 @@ class FakeRemoto:
         if method == 'fields_get':
             if model == 'sale.order':
                 return {k: {'type': 'char'} for k in self.campos_orden}
-            return {'product_uom_id': {'type': 'many2one'}}
+            return getattr(self, 'campos_linea', {'product_uom_id': {'type': 'many2one'}})
         if method == 'search':
             dominio = args[0][0]
             campo, _op, valor = dominio
@@ -179,9 +179,9 @@ class TestCrmIncomel(TransactionCase):
         self._activar()
         remoto = FakeRemoto(partners={'vat': {}, 'name': {}})
         with patch(PROXY, side_effect=_factory(remoto)):
-            with self.assertRaises(UserError) as cm:
-                self.lead.action_confirmar_venta_incomel()
-        self.assertIn('cliente', str(cm.exception))
+            self.lead.action_confirmar_venta_incomel()
+            self.assertEqual(self.lead.estado_venta, 'fallido')
+        self.assertIn('cliente', self.lead.error_envio)
         self.assertFalse(remoto.creados)
         self.assertFalse(self.lead.remote_order_id)
 
@@ -197,17 +197,17 @@ class TestCrmIncomel(TransactionCase):
         self._activar()
         remoto = FakeRemoto(partners={'vat': {'BE0477472701': [11, 12]}, 'name': {}})
         with patch(PROXY, side_effect=_factory(remoto)):
-            with self.assertRaises(UserError):
-                self.lead.action_confirmar_venta_incomel()
+            self.lead.action_confirmar_venta_incomel()
+            self.assertEqual(self.lead.estado_venta, 'fallido')
         self.assertFalse(remoto.creados)
 
     def test_producto_no_encontrado_no_crea_nada(self):
         self._activar()
         remoto = FakeRemoto(products={'default_code': {}, 'name': {}})
         with patch(PROXY, side_effect=_factory(remoto)):
-            with self.assertRaises(UserError) as cm:
-                self.lead.action_confirmar_venta_incomel()
-        self.assertIn('Producto T11', str(cm.exception))
+            self.lead.action_confirmar_venta_incomel()
+            self.assertEqual(self.lead.estado_venta, 'fallido')
+        self.assertIn('Producto T11', self.lead.error_envio)
         self.assertFalse(remoto.creados)
 
     def test_producto_por_nombre_si_no_hay_referencia(self):
@@ -221,16 +221,16 @@ class TestCrmIncomel(TransactionCase):
         self._activar()
         remoto = FakeRemoto(pricelists={})
         with patch(PROXY, side_effect=_factory(remoto)):
-            with self.assertRaises(UserError):
-                self.lead.action_confirmar_venta_incomel()
+            self.lead.action_confirmar_venta_incomel()
+            self.assertEqual(self.lead.estado_venta, 'fallido')
         self.assertFalse(remoto.creados)
 
     def test_error_de_red_no_filtra_la_api_key(self):
         self._activar()
         with patch(PROXY, side_effect=OSError('sin red')):
-            with self.assertRaises(UserError) as cm:
-                self.lead.action_confirmar_venta_incomel()
-        self.assertNotIn('SECRETO-123', str(cm.exception))
+            self.lead.action_confirmar_venta_incomel()
+            self.assertEqual(self.lead.estado_venta, 'fallido')
+        self.assertNotIn('SECRETO-123', self.lead.error_envio)
         self.assertFalse(self.lead.remote_order_id)
 
     def test_p6_numero_de_lead_consecutivo(self):
@@ -278,9 +278,73 @@ class TestCrmIncomel(TransactionCase):
         remoto = FakeRemoto()
         remoto.almacenes = {'code': {}, 'name': {}}
         with patch(PROXY, side_effect=_factory(remoto)):
-            with self.assertRaises(UserError):
-                self.lead.action_confirmar_venta_incomel()
+            self.lead.action_confirmar_venta_incomel()
+            self.assertEqual(self.lead.estado_venta, 'fallido')
         self.assertFalse(remoto.creados)
+
+    # ---- parte 7
+    def _remoto7(self):
+        remoto = FakeRemoto()
+        remoto.campos_orden.append('x_studio_nro_autorizacion_netfinance')
+        remoto.campos_linea = {
+            'product_uom_id': {'type': 'many2one'},
+            'x_studio_almacen': {'type': 'many2one', 'string': 'Almacen', 'relation': 'stock.warehouse'},
+            'x_studio_chasis': {'type': 'char', 'string': 'Chasis'}}
+        return remoto
+
+    def _credito(self):
+        self.lead.pricelist_id.name = 'CRÉDITO (GTQ)'
+        self.assertTrue(self.lead.es_lista_credito)
+
+    def test_p7_lista_credito_detectada_sin_tildes_ni_mayusculas(self):
+        self.lead.pricelist_id.name = 'Contado (GTQ)'
+        self.assertFalse(self.lead.es_lista_credito)
+        self.lead.pricelist_id.name = 'credito (GTQ)'
+        self.assertTrue(self.lead.es_lista_credito)
+
+    def test_p7_envia_autorizacion_almacen_y_chasis(self):
+        self._activar()
+        self._credito()
+        self.lead.netfinance_auth = 'AUT-123'
+        almacen = self.env['stock.warehouse'].search([], limit=1)
+        almacen.code = 'WH1'
+        self.lead.line_ids.write({'warehouse_id': almacen.id, 'chasis': 'CH-9'})
+        remoto = self._remoto7()
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()
+        vals = remoto.creados[0][1]
+        self.assertEqual(vals['x_studio_nro_autorizacion_netfinance'], 'AUT-123')
+        linea = vals['order_line'][0][2]
+        self.assertEqual((linea['x_studio_almacen'], linea['x_studio_chasis']), (31, 'CH-9'))
+        self.assertEqual(self.lead.estado_venta, 'confirmado')
+
+    def test_p7_sin_lista_credito_no_envia_autorizacion(self):
+        self._activar()
+        self.lead.pricelist_id.name = 'Contado (GTQ)'
+        self.lead.netfinance_auth = 'AUT-123'
+        remoto = self._remoto7()
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()
+        self.assertNotIn('x_studio_nro_autorizacion_netfinance', remoto.creados[0][1])
+
+    def test_p7_envio_fallido_guarda_error_y_confirmado_bloquea(self):
+        self._activar()
+        remoto = FakeRemoto(partners={'vat': {}, 'name': {}})
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()
+        self.assertEqual(self.lead.estado_venta, 'fallido')
+        self.assertIn('cliente', self.lead.error_envio)
+        remoto = FakeRemoto()
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()   # reintento
+        self.assertEqual(self.lead.estado_venta, 'confirmado')
+        self.assertFalse(self.lead.error_envio)
+        with self.assertRaises(UserError):
+            self.lead.netfinance_auth = 'X'
+        with self.assertRaises(UserError):
+            self.lead.line_ids.write({'product_uom_qty': 9})
+        with self.assertRaises(UserError):
+            self.lead.line_ids.unlink()
 
     def test_p6_wizard_muestra_disponible_del_almacen_elegido(self):
         almacen = self.env['stock.warehouse'].search([], limit=1)
@@ -510,12 +574,12 @@ class TestDisponibilidadIncomel(TransactionCase):
         with patch(HTTP, http):
             with self.assertRaisesRegex(UserError, 'rechazó el usuario o la clave') as cm:
                 self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0)
-        self.assertNotIn('CLAVE-API-XYZ', str(cm.exception))
+        self.assertNotIn('CLAVE-API-XYZ', self.lead.error_envio)
         http = _http(post=[requests.ConnectionError('CLAVE-API-XYZ boom')])
         with patch(HTTP, http):
             with self.assertRaisesRegex(UserError, 'No se pudo conectar') as cm:
                 self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0)
-        self.assertNotIn('CLAVE-API-XYZ', str(cm.exception))
+        self.assertNotIn('CLAVE-API-XYZ', self.lead.error_envio)
         http = _http(post=[_resp(200, {'access_token': 'T', 'expires_in': 3600})],
                      get=[requests.Timeout('lento')])
         with patch(HTTP, http):
