@@ -17,8 +17,8 @@ PARAM_CONEXION = 'crm_incomel.conexion_id'
 PARAM_API_URL = 'crm_incomel.api_url'
 PARAM_API_USER = 'crm_incomel.api_user'
 PARAM_API_PASSWORD = 'crm_incomel.api_password'
-PARAM_ENVIAR_ALMACEN = 'crm_incomel.enviar_almacen'
 API_TIMEOUT = 20
+PRUEBA_TIMEOUT = 8  # segundos, solo para el botón «Probar conexión»
 _TOKEN_CACHE = {}  # (url, usuario, hash de la clave) -> (token, vence_en); solo en memoria
 
 
@@ -96,13 +96,15 @@ class CrmLead(models.Model):
     def _incomel_api_config(self):
         """(url, usuario, clave) de la API de disponibilidad. Lee con sudo; nunca se registra."""
         params = self.env['ir.config_parameter'].sudo()
-        url = (params.get_param(PARAM_API_URL) or '').strip()
+        # El botón «Probar conexión» pasa lo escrito en pantalla (aún sin guardar).
+        prueba = self.env.context.get('incomel_api_override') or {}
+        url = ((prueba.get('url') if prueba else params.get_param(PARAM_API_URL)) or '').strip()
         if not url:
             conexion = self._conexion_incomel()
             url = '%s/api/v1' % (conexion.url or '').strip().rstrip('/')
         url = url.rstrip('/')
-        usuario = (params.get_param(PARAM_API_USER) or '').strip()
-        clave = params.get_param(PARAM_API_PASSWORD) or ''
+        usuario = ((prueba.get('user') if prueba else params.get_param(PARAM_API_USER)) or '').strip()
+        clave = (prueba.get('password') if prueba else params.get_param(PARAM_API_PASSWORD)) or ''
         if not url.lower().startswith(('http://', 'https://')):
             raise UserError('La URL de la API de disponibilidad no es válida. '
                             'Revise CRM > Configuración > Conexión Incomel.')
@@ -143,6 +145,51 @@ class CrmLead(models.Model):
         _TOKEN_CACHE[clave_cache] = (token, ahora + vigencia - 60)
         return token
 
+    @api.model
+    def action_probar_api_disponibilidad(self):
+        """Prueba las credenciales de la API de disponibilidad (botón en los ajustes del CRM).
+
+        Hace POST /token (inicio de sesión) y luego GET /ubicaciones con el token, la consulta
+        autenticada más barata del contrato. Nunca muestra la clave.
+        """
+        def aviso(msg, tipo):
+            return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                    'params': {'title': 'Probar conexión', 'message': msg, 'type': tipo,
+                               'sticky': tipo == 'danger'}}
+
+        try:
+            url, usuario, clave = self._incomel_api_config()
+        except UserError as exc:
+            return aviso(exc.args[0], 'danger')
+        try:
+            resp = requests.post(
+                '%s/token' % url, data={'username': usuario, 'password': clave},
+                timeout=PRUEBA_TIMEOUT)
+            if resp.status_code != 200:
+                if resp.status_code in (400, 401, 403):
+                    return aviso('Usuario o clave incorrectos (código %s).' % resp.status_code,
+                                 'danger')
+                return aviso('La API no pudo iniciar sesión (código %s).' % resp.status_code,
+                             'danger')
+            try:
+                token = resp.json()['access_token']
+            except (ValueError, KeyError, TypeError):
+                return aviso('La API respondió algo inesperado al iniciar sesión.', 'danger')
+            resp = requests.get(
+                '%s/ubicaciones' % url, headers={'Authorization': 'Bearer %s' % token},
+                timeout=PRUEBA_TIMEOUT)
+        except requests.Timeout:
+            return aviso('La API no respondió a tiempo (más de %s segundos).' % PRUEBA_TIMEOUT,
+                         'danger')
+        except requests.RequestException as exc:
+            _logger.info('CRM Incomel: prueba de API fallida (%s)', type(exc).__name__)
+            return aviso('No se pudo conectar con la API. Revise la URL.', 'danger')
+        if resp.status_code == 200:
+            return aviso('Conexión exitosa: la API aceptó el usuario y la clave (código 200).',
+                         'success')
+        return aviso('El inicio de sesión funcionó, pero la API respondió con el código %s.'
+                     % resp.status_code, 'warning')
+
     @staticmethod
     def _incomel_nombre_lista(nombre):
         """Quita el sufijo de moneda « (GTQ)» del final del nombre de la lista local."""
@@ -152,8 +199,8 @@ class CrmLead(models.Model):
         """ÚNICO punto de conexión con la API de Incomel (GET /precio_producto_ubicaciones).
 
         `almacen`: código del almacén (stock.warehouse.code) o None. Solo se envía a la API,
-        como parámetro opcional `almacen`, si el ajuste «Enviar almacén a la API» está activo
-        (el contrato actual de la API no lo define).
+        como parámetro `almacen`, siempre que haya uno elegido (el contrato OpenAPI no lo
+        define; la API puede ignorarlo, por eso el asistente también filtra del lado de Odoo).
 
         Salida:
             {'price': float,
@@ -166,8 +213,7 @@ class CrmLead(models.Model):
             'codigo_barras': barcode,
             'cantidad': qty,
         }
-        enviar = self.env['ir.config_parameter'].sudo().get_param(PARAM_ENVIAR_ALMACEN)
-        if almacen and enviar:
+        if almacen:
             params['almacen'] = almacen
         resp = None
         for intento in (1, 2):

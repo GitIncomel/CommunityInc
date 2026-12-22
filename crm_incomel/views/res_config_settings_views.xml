@@ -34,8 +34,12 @@
                                 <field name="crm_incomel_api_password" password="True"/>
                             </div>
                             <div class="row mt8">
-                                <label for="crm_incomel_enviar_almacen" class="col-lg-3 o_light_label"/>
-                                <field name="crm_incomel_enviar_almacen"/>
+                                <div class="col-lg-3"/>
+                                <div class="col">
+                                    <button name="action_probar_api_disponibilidad" type="object"
+                                            class="btn btn-secondary" string="Probar conexión"
+                                            groups="base.group_system"/>
+                                </div>
                             </div>
                         </div>
                     </setting>

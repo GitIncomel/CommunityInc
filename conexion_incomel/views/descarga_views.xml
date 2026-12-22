@@ -33,7 +33,7 @@
                     <button name="action_cargar" type="object" string="Cargar información"
                             class="btn-primary"
                             invisible="state != 'obtenido'"
-                            confirm="Se crearán registros en este sistema con los datos descargados. ¿Continuar?"/>
+                            confirm="Se crearán registros nuevos y se actualizarán los que ya existan (mismo código de barras, identificación o nombre). ¿Continuar?"/>
                     <field name="state" widget="statusbar" statusbar_visible="borrador,obtenido,cargado"/>
                 </header>
                 <sheet>

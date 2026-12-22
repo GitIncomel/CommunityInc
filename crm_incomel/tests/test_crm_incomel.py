@@ -248,6 +248,7 @@ def _http(post=None, get=None):
     """Módulo requests simulado: conserva la excepción real para los except."""
     m = MagicMock()
     m.RequestException = requests.RequestException
+    m.Timeout = requests.Timeout
     m.post.side_effect = post
     m.get.side_effect = get
     return m
@@ -542,30 +543,44 @@ class TestDisponibilidadIncomel(TransactionCase):
             with self.assertRaisesRegex(UserError, 'no reportó existencias'):
                 wiz.action_consultar_disponibilidad()
 
-    def test_p4_parametro_almacen_solo_con_el_ajuste_activo(self):
+    def test_p5_almacen_se_envia_siempre_que_hay_uno(self):
         self._api()
-        params = self.env['ir.config_parameter'].sudo()
         http = _http(post=[_resp(200, {'access_token': 'T', 'expires_in': 3600})],
-                     get=[_resp(200, MUESTRA), _resp(200, MUESTRA), _resp(200, MUESTRA)])
+                     get=[_resp(200, MUESTRA), _resp(200, MUESTRA)])
         with patch(HTTP, http):
-            params.set_param('crm_incomel.enviar_almacen', '')
-            self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, 'BN')
-            self.assertNotIn('almacen', http.get.call_args[1]['params'])
-            params.set_param('crm_incomel.enviar_almacen', 'True')
             self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, 'BN')
             self.assertEqual(http.get.call_args[1]['params']['almacen'], 'BN')
             self.assertEqual(http.get.call_args[1]['params']['cantidad'], 1.0)
             self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, None)
             self.assertNotIn('almacen', http.get.call_args[1]['params'])
-        params.set_param('crm_incomel.enviar_almacen', '')
 
-    def test_p4_ajuste_enviar_almacen_se_guarda(self):
-        ajustes = self.env['res.config.settings'].create({'crm_incomel_enviar_almacen': True})
-        ajustes.set_values()
-        self.assertTrue(self.env['ir.config_parameter'].sudo().get_param('crm_incomel.enviar_almacen'))
-        ajustes.crm_incomel_enviar_almacen = False
-        ajustes.set_values()
-        self.assertFalse(self.env['ir.config_parameter'].sudo().get_param('crm_incomel.enviar_almacen'))
+    def test_p5_ya_no_existe_el_ajuste_enviar_almacen(self):
+        self.assertNotIn('crm_incomel_enviar_almacen', self.env['res.config.settings']._fields)
+
+    def test_p5_probar_conexion_exitosa(self):
+        self._api()
+        http = _http(post=[_resp(200, {'access_token': 'T', 'expires_in': 3600})],
+                     get=[_resp(200, [])])
+        with patch(HTTP, http):
+            res = self.env['crm.lead'].action_probar_api_disponibilidad()
+        self.assertEqual(res['params']['type'], 'success')
+        self.assertEqual(http.get.call_args[1]['headers']['Authorization'], 'Bearer T')
+
+    def test_p5_probar_conexion_clave_incorrecta_y_sin_mostrar_clave(self):
+        self._api()
+        http = _http(post=[_resp(401, {})])
+        with patch(HTTP, http):
+            res = self.env['crm.lead'].action_probar_api_disponibilidad()
+        self.assertEqual(res['params']['type'], 'danger')
+        self.assertIn('401', res['params']['message'])
+
+    def test_p5_probar_conexion_sin_red(self):
+        import requests
+        self._api()
+        http = _http(post=[requests.Timeout()])
+        with patch(HTTP, http):
+            res = self.env['crm.lead'].action_probar_api_disponibilidad()
+        self.assertEqual(res['params']['type'], 'danger')
 
     def test_p4_chasis_de_la_api_llega_a_la_linea(self):
         muestra = {'precio': 10.0, 'result': [

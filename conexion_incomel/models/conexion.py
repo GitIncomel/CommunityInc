@@ -21,7 +21,7 @@ class ConexionIncomel(models.Model):
         string='API Key', required=True,
         groups='conexion_incomel.group_administrador_conexiones')
     campo_visibilidad_crm = fields.Char(
-        string='Campo de visibilidad CRM (remoto)',
+        string='Campo de visibilidad CRM (remoto)', default='x_studio_visible_crmc',
         help='Nombre técnico del campo del sistema remoto que indica si el registro es visible '
              'para el CRM. Se usa en las descargas con «Omitir no visibles para CRM»: se agrega '
              'al dominio que este campo sea Falso.')

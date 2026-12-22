@@ -16,6 +16,16 @@ CAMPOS_IGNORADOS = {
 }
 
 
+# Clave de coincidencia por modelo para detectar duplicados al cargar: lista de campos en
+# orden de preferencia; se usa el primero que traiga valor en el registro remoto.
+CLAVES_COINCIDENCIA = {
+    'product.product': ('barcode', 'default_code'),
+    'product.template': ('barcode', 'default_code'),
+    'res.partner': ('vat',),
+    'product.pricelist': ('name',),
+}
+
+
 class DescargaIncomel(models.Model):
     _name = 'conexion.incomel.descarga'
     _description = 'Descarga de información'
@@ -142,13 +152,33 @@ class DescargaIncomel(models.Model):
                 if not encontrado:
                     avisos.add('%s: no se encontró «%s»' % (campo.string, nombre_rel))
                 continue
-            if valor is False and campo.type != 'boolean':
-                continue
+            if campo.type != 'boolean' and (valor is False or valor is None or valor == ''):
+                continue  # un valor remoto vacío nunca pisa el dato local
             vals[nombre] = valor
         return vals
 
+    def _buscar_existente(self, modelo, registro):
+        """Registro local que coincide con el remoto según CLAVES_COINCIDENCIA, o vacío.
+
+        Busca también entre archivados. Si hay varios, se usa el de menor id.
+        """
+        for campo in CLAVES_COINCIDENCIA.get(modelo._name, ()):
+            valor = registro.get(campo)
+            if isinstance(valor, str):
+                valor = valor.strip()
+            if not valor or campo not in modelo._fields:
+                continue
+            encontrado = modelo.with_context(active_test=False).search(
+                [(campo, '=', valor)], order='id', limit=1)
+            if encontrado:
+                return encontrado
+        return modelo.browse()
+
     def _cargar(self):
-        """Crea los registros locales a partir de «resultado». Devuelve (cantidad, avisos).
+        """Crea o actualiza los registros locales a partir de «resultado».
+
+        Devuelve (creados, actualizados, avisos). Si el registro remoto coincide con uno
+        local (ver CLAVES_COINCIDENCIA) se actualiza ese; los valores vacíos no se escriben.
 
         Todo o nada: si un registro falla se revierte la carga completa.
         """
@@ -165,21 +195,30 @@ class DescargaIncomel(models.Model):
             raise UserError('El modelo %s no existe en este sistema.' % self.model_id.model)
         modelo = self.env[self.model_id.model]
         avisos = set()
+        creados = actualizados = 0
         try:
             with self.env.cr.savepoint():
                 for registro in registros:
-                    modelo.create(self._preparar_valores(registro, modelo, avisos))
+                    vals = self._preparar_valores(registro, modelo, avisos)
+                    existente = self._buscar_existente(modelo, registro)
+                    if existente:
+                        if vals:
+                            existente.write(vals)
+                        actualizados += 1
+                    else:
+                        modelo.create(vals)
+                        creados += 1
         except Exception as exc:  # noqa: BLE001
-            raise UserError('No se pudo cargar la información; no se creó ningún registro. %s' % exc)
+            raise UserError('No se pudo cargar la información; no se creó ni se actualizó ningún registro. %s' % exc)
         self.state = 'cargado'
-        return len(registros), avisos
+        return creados, actualizados, avisos
 
     def action_cargar(self):
         self.ensure_one()
         if self.state != 'obtenido':
             raise UserError('Solo se puede cargar cuando el estado es Datos obtenidos.')
-        cantidad, avisos = self._cargar()
-        mensaje = 'Se crearon %s registros.' % cantidad
+        creados, actualizados, avisos = self._cargar()
+        mensaje = 'Se crearon %s registros y se actualizaron %s.' % (creados, actualizados)
         if avisos:
             mensaje += ' Campos sin relacionar: %s.' % '; '.join(sorted(avisos))
         _logger.info('Carga INCOMEL %s: %s', self.id, mensaje)

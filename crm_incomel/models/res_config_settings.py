@@ -23,11 +23,14 @@ class ResConfigSettings(models.TransientModel):
         string='Clave API', config_parameter='crm_incomel.api_password',
         groups='base.group_system')
 
-    crm_incomel_enviar_almacen = fields.Boolean(
-        string='Enviar almacén a la API', config_parameter='crm_incomel.enviar_almacen',
-        groups='base.group_system',
-        help='Si está activo, la consulta de disponibilidad envía el código del almacén '
-             'elegido como parámetro «almacen». Actívelo solo cuando la API lo soporte.')
+    def action_probar_api_disponibilidad(self):
+        """Prueba la API con lo escrito en pantalla (aunque aún no se haya guardado)."""
+        self.ensure_one()
+        return self.env['crm.lead'].with_context(
+            incomel_api_override={'url': self.crm_incomel_api_url,
+                                  'user': self.crm_incomel_api_user,
+                                  'password': self.crm_incomel_api_password}
+        ).action_probar_api_disponibilidad()
 
     def set_values(self):
         for rec in self:

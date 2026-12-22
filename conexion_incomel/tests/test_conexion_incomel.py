@@ -107,6 +107,44 @@ class TestConexionIncomel(TransactionCase):
         self.assertTrue(self.env['res.partner.category'].search(
             [('name', '=', 'Etiqueta INCOMEL T11')]))
 
+    def _cargar_json(self, modelo, filas):
+        desc = self.env['conexion.incomel.descarga'].create({
+            'name': 'Carga v5', 'conexion_id': self.conexion.id,
+            'model_id': self.env['ir.model']._get(modelo).id, 'state': 'obtenido',
+            'resultado': base64.b64encode(json.dumps(filas).encode())})
+        return desc._cargar()
+
+    def test_v13_producto_duplicado_por_codigo_de_barras_se_actualiza(self):
+        prod = self.env['product.product'].create({'name': 'Viejo', 'barcode': 'BC-V13'})
+        creados, actualizados, _ = self._cargar_json(
+            'product.product', [{'name': 'Nuevo', 'barcode': 'BC-V13'}])
+        self.assertEqual((creados, actualizados), (0, 1))
+        self.assertEqual(prod.name, 'Nuevo')
+        self.assertEqual(self.env['product.product'].search_count([('barcode', '=', 'BC-V13')]), 1)
+
+    def test_v13_producto_por_referencia_si_no_hay_codigo(self):
+        prod = self.env['product.product'].create({'name': 'P', 'default_code': 'REF-V13'})
+        creados, actualizados, _ = self._cargar_json(
+            'product.product', [{'name': 'P2', 'default_code': 'REF-V13', 'barcode': False}])
+        self.assertEqual((creados, actualizados), (0, 1))
+        self.assertEqual(prod.name, 'P2')
+
+    def test_v13_contacto_por_identificacion_no_pisa_con_vacios(self):
+        c = self.env['res.partner'].create({'name': 'Cli', 'vat': 'CF-V13', 'phone': '123'})
+        creados, actualizados, _ = self._cargar_json(
+            'res.partner', [{'name': 'Cli 2', 'vat': 'CF-V13', 'phone': False, 'email': ''}])
+        self.assertEqual((creados, actualizados), (0, 1))
+        self.assertEqual(c.name, 'Cli 2')
+        self.assertEqual(c.phone, '123')
+
+    def test_v13_lista_de_precios_por_nombre_y_nuevo_se_crea(self):
+        lista = self.env['product.pricelist'].create({'name': 'LISTA V13'})
+        creados, actualizados, _ = self._cargar_json(
+            'product.pricelist', [{'name': 'LISTA V13'}, {'name': 'LISTA V13 NUEVA'}])
+        self.assertEqual((creados, actualizados), (1, 1))
+        self.assertEqual(self.env['product.pricelist'].search_count([('name', '=', 'LISTA V13')]), 1)
+        self.assertTrue(lista.exists())
+
     def test_cargar_solo_en_obtenido(self):
         with self.assertRaises(UserError):
             self.descarga.action_cargar()
