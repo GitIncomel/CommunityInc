@@ -54,7 +54,12 @@ class DescargaIncomel(models.Model):
     omitir_no_visibles_crm = fields.Boolean(
         string='Omitir no visibles para CRM', default=False,
         help='Si está marcada, al descargar se agrega al dominio que el campo de visibilidad '
-             'CRM definido en la conexión sea Falso.')
+             'CRM indicado en este registro sea Falso.')
+    campo_visibilidad_crm = fields.Char(
+        string='Campo de visibilidad CRM (remoto)', default='x_studio_visible_crmc',
+        help='Nombre técnico del campo del modelo remoto que indica si el registro es visible '
+             'para el CRM. Cada descarga (modelo) puede usar un campo distinto. Se usa con '
+             '«Omitir no visibles para CRM»: se agrega al dominio que este campo sea Falso.')
     descarga_recurrente = fields.Boolean(
         string='¿Descarga recurrente?', default=False,
         help='Si está marcada, la acción programada «Descarga recurrente» descarga y carga '
@@ -82,12 +87,12 @@ class DescargaIncomel(models.Model):
         self.ensure_one()
         dom = self._dominio_lista()
         if self.omitir_no_visibles_crm:
-            campo = (self.conexion_id.campo_visibilidad_crm or '').strip()
+            campo = (self.campo_visibilidad_crm or '').strip()
             if not campo:
                 raise UserError(
                     'Para omitir los registros no visibles para CRM, indique el nombre del campo '
-                    'de visibilidad en la conexión «%s» (campo «Campo de visibilidad CRM (remoto)»).'
-                    % self.conexion_id.name)
+                    'de visibilidad en la descarga «%s» (campo «Campo de visibilidad CRM (remoto)»).'
+                    % self.name)
             dom.append((campo, '=', False))
         return dom
 
@@ -157,11 +162,46 @@ class DescargaIncomel(models.Model):
             vals[nombre] = valor
         return vals
 
+    def _compania_almacen(self, registro):
+        """Compañía local del almacén remoto (por nombre); si no se encuentra, la actual."""
+        valor = registro.get('company_id')
+        if isinstance(valor, (list, tuple)) and len(valor) > 1 and valor[1]:
+            res = self.env['res.company'].name_search(valor[1], operator='=', limit=1)
+            if res:
+                return self.env['res.company'].browse(res[0][0])
+        return self.env.company
+
+    def _buscar_almacen(self, modelo, registro):
+        """Almacén local con el mismo nombre en la misma compañía (incluye archivados)."""
+        nombre = (registro.get('name') or '').strip()
+        if not nombre:
+            return modelo.browse()
+        return modelo.with_context(active_test=False).search(
+            [('name', '=', nombre),
+             ('company_id', '=', self._compania_almacen(registro).id)], order='id', limit=1)
+
+    def _codigo_almacen_libre(self, modelo, codigo, compania, excluir=None):
+        """Devuelve un código de almacén (máx. 5 caracteres) que no esté usado en la compañía."""
+        codigo = (codigo or '').strip()[:5] or 'WH'
+        usados = set(modelo.with_context(active_test=False).search(
+            [('company_id', '=', compania.id)] + ([('id', '!=', excluir.id)] if excluir else []))
+            .mapped('code'))
+        if codigo not in usados:
+            return codigo
+        for n in range(1, 1000):
+            sufijo = str(n)
+            candidato = codigo[:5 - len(sufijo)] + sufijo
+            if candidato not in usados:
+                return candidato
+        raise UserError('No se pudo asignar un código libre al almacén «%s».' % codigo)
+
     def _buscar_existente(self, modelo, registro):
         """Registro local que coincide con el remoto según CLAVES_COINCIDENCIA, o vacío.
 
         Busca también entre archivados. Si hay varios, se usa el de menor id.
         """
+        if modelo._name == 'stock.warehouse':
+            return self._buscar_almacen(modelo, registro)
         for campo in CLAVES_COINCIDENCIA.get(modelo._name, ()):
             valor = registro.get(campo)
             if isinstance(valor, str):
@@ -173,6 +213,24 @@ class DescargaIncomel(models.Model):
             if encontrado:
                 return encontrado
         return modelo.browse()
+
+    def _ajustar_almacen(self, modelo, registro, vals, existente):
+        """Evita el error de duplicados de stock.warehouse (nombre y código únicos por compañía).
+
+        - Existente (mismo nombre y compañía): se actualiza; la compañía no se cambia.
+        - Nuevo: se crea en la compañía del remoto (o la actual) y, si su código ya lo usa
+          otro almacén de esa compañía, se le asigna un código libre.
+        """
+        if existente:
+            vals.pop('company_id', None)
+            if 'code' in vals:
+                vals['code'] = self._codigo_almacen_libre(
+                    modelo, vals['code'], existente.company_id, excluir=existente)
+        else:
+            compania = self._compania_almacen(registro)
+            vals['company_id'] = compania.id
+            vals['code'] = self._codigo_almacen_libre(
+                modelo, vals.get('code') or registro.get('code') or registro.get('name'), compania)
 
     def _cargar(self):
         """Crea o actualiza los registros locales a partir de «resultado».
@@ -201,6 +259,8 @@ class DescargaIncomel(models.Model):
                 for registro in registros:
                     vals = self._preparar_valores(registro, modelo, avisos)
                     existente = self._buscar_existente(modelo, registro)
+                    if modelo._name == 'stock.warehouse':
+                        self._ajustar_almacen(modelo, registro, vals, existente)
                     if existente:
                         if vals:
                             existente.write(vals)

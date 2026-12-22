@@ -24,6 +24,7 @@
                                readonly="remote_order_id"/>
                     </group>
                     <group>
+                        <field name="numero_lead"/>
                         <field name="currency_id"/>
                         <field name="remote_order_name" invisible="not remote_order_id"/>
                     </group>
@@ -87,6 +88,32 @@
                                widget="monetary" options="{'currency_field': 'currency_id'}"/>
                     </group>
                 </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Número de lead en la lista de oportunidades -->
+    <record id="crm_lead_view_list_incomel" model="ir.ui.view">
+        <field name="name">crm.lead.list.incomel</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="before">
+                <field name="numero_lead" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Número de lead en el kanban de oportunidades -->
+    <record id="crm_lead_view_kanban_incomel" model="ir.ui.view">
+        <field name="name">crm.lead.kanban.incomel</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_kanban_view_leads"/>
+        <field name="arch" type="xml">
+            <xpath expr="//t[@t-name='card']" position="inside">
+                <div t-if="record.numero_lead.raw_value" class="text-muted small">
+                    <field name="numero_lead"/>
+                </div>
             </xpath>
         </field>
     </record>

@@ -56,6 +56,10 @@
                                    invisible="not model_id"
                                    readonly="state == 'cargado'"/>
                             <field name="omitir_no_visibles_crm" readonly="state == 'cargado'"/>
+                            <field name="campo_visibilidad_crm" readonly="state == 'cargado'"
+                                   invisible="not omitir_no_visibles_crm"
+                                   required="omitir_no_visibles_crm"
+                                   placeholder="Ej.: nombre técnico del campo remoto"/>
                         </group>
                     </group>
                     <group>

@@ -270,7 +270,7 @@ class TestConexionIncomel(TransactionCase):
         self.assertFalse(self.descarga.resultado)
 
     def test_v12_omitir_no_visibles_agrega_el_campo_al_dominio(self):
-        self.conexion.campo_visibilidad_crm = ' x_no_crm '
+        self.descarga.campo_visibilidad_crm = ' x_no_crm '
         self.descarga.omitir_no_visibles_crm = True
         factory, _, obj = _proxies(search_read=[])
         with patch(PROXY, side_effect=factory):
@@ -281,7 +281,7 @@ class TestConexionIncomel(TransactionCase):
         self.assertEqual(self.descarga.domain, "[('name', 'ilike', 'a')]")
 
     def test_v12_omitir_con_dominio_vacio_y_con_o(self):
-        self.conexion.campo_visibilidad_crm = 'x_no_crm'
+        self.descarga.campo_visibilidad_crm = 'x_no_crm'
         self.descarga.omitir_no_visibles_crm = True
         self.descarga.domain = '[]'
         self.assertEqual(self.descarga._dominio_descarga(), [('x_no_crm', '=', False)])
@@ -291,6 +291,7 @@ class TestConexionIncomel(TransactionCase):
 
     def test_v12_omitir_sin_campo_configurado_da_error_claro(self):
         self.descarga.omitir_no_visibles_crm = True
+        self.descarga.campo_visibilidad_crm = False
         factory, _, obj = _proxies()
         with patch(PROXY, side_effect=factory):
             with self.assertRaisesRegex(UserError, 'campo de visibilidad'):
@@ -299,7 +300,7 @@ class TestConexionIncomel(TransactionCase):
         self.assertFalse([c for c in obj.execute_kw.call_args_list if c.args[4] == 'search_read'])
 
     def test_v12_sin_omitir_no_se_toca_el_dominio(self):
-        self.conexion.campo_visibilidad_crm = 'x_no_crm'
+        self.descarga.campo_visibilidad_crm = 'x_no_crm'
         self.assertFalse(self.descarga.omitir_no_visibles_crm)
         self.assertEqual(self.descarga._dominio_descarga(), [('name', 'ilike', 'a')])
 
@@ -325,3 +326,41 @@ class TestConexionIncomel(TransactionCase):
         self.assertFalse(mala.resultado)
         self.assertEqual(mala.resultado_resumen, 'No se pudo conectar')
         modulo.migrate(cr, '19.0.1.1.0')   # segunda vez: no hace nada
+
+    # ---- parte 6
+    def test_v14_campo_visibilidad_es_por_descarga(self):
+        self.assertNotIn('campo_visibilidad_crm', self.conexion._fields)
+        otra = self.descarga.copy({'name': 'Otra', 'campo_visibilidad_crm': 'x_otro'})
+        self.descarga.omitir_no_visibles_crm = otra.omitir_no_visibles_crm = True
+        self.descarga.campo_visibilidad_crm = 'x_uno'
+        self.assertEqual(self.descarga._dominio_descarga()[-1], ('x_uno', '=', False))
+        self.assertEqual(otra._dominio_descarga()[-1], ('x_otro', '=', False))
+
+    def _cargar_almacenes(self, filas):
+        import base64 as b64
+        descarga = self.env['conexion.incomel.descarga'].create({
+            'name': 'Almacenes', 'conexion_id': self.conexion.id,
+            'model_id': self.env['ir.model']._get('stock.warehouse').id,
+            'state': 'obtenido',
+            'resultado': b64.b64encode(json.dumps(filas).encode())})
+        return descarga._cargar()
+
+    def test_v14_almacen_mismo_nombre_se_actualiza(self):
+        Wh = self.env['stock.warehouse']
+        wh = Wh.create({'name': 'Bodega Test6', 'code': 'BT6'})
+        antes = Wh.search_count([])
+        creados, actualizados, _ = self._cargar_almacenes(
+            [{'id': 1, 'name': 'Bodega Test6', 'code': 'BT6'}])
+        self.assertEqual((creados, actualizados), (0, 1))
+        self.assertEqual(Wh.search_count([]), antes)
+        self.assertTrue(wh.exists())
+
+    def test_v14_almacen_nuevo_con_codigo_repetido_recibe_otro_codigo(self):
+        Wh = self.env['stock.warehouse']
+        Wh.create({'name': 'Bodega Uno6', 'code': 'BU6'})
+        creados, actualizados, _ = self._cargar_almacenes(
+            [{'id': 2, 'name': 'Bodega Dos6', 'code': 'BU6'}])
+        self.assertEqual((creados, actualizados), (1, 0))
+        nuevo = Wh.search([('name', '=', 'Bodega Dos6')])
+        self.assertEqual(len(nuevo), 1)
+        self.assertNotEqual(nuevo.code, 'BU6')

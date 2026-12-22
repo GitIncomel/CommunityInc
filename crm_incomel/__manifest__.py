@@ -1,6 +1,6 @@
 {
     'name': 'CRM Incomel',
-    'version': '19.0.1.4.0',
+    'version': '19.0.1.5.0',
     'category': 'Sales/CRM',
     'summary': 'Lista de precios y líneas de venta en oportunidades; confirma la venta en el Odoo de Incomel',
     'description': """
@@ -15,6 +15,7 @@ por almacén antes de crear la línea.
     'depends': ['conexion_incomel', 'crm', 'sale', 'stock'],
     'data': [
         'security/ir.model.access.csv',
+        'data/ir_sequence.xml',
         'views/crm_lead_views.xml',
         'wizard/disponibilidad_wizard_views.xml',
         'views/res_config_settings_views.xml',

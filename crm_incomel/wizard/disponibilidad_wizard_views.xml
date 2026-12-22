@@ -20,7 +20,9 @@
                     </group>
                 </group>
                 <group name="almacen">
-                    <field name="almacen_id" widget="radio" options="{'horizontal': true}"/>
+                    <field name="almacen_id" options="{'no_create': True, 'no_open': True}"/>
+                    <field name="disponible_almacen"
+                           invisible="not consultado or not almacen_id"/>
                     <button name="action_quitar_almacen" type="object" class="btn-link"
                             string="Ver todos los almacenes" invisible="not almacen_id"/>
                 </group>

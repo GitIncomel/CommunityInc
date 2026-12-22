@@ -17,9 +17,14 @@ class FakeRemoto:
         self.products = products if products is not None else {'default_code': {'P1': [21]}, 'name': {}}
         self.uoms = uoms if uoms is not None else {'Units': [1]}
         self.creados = []
+        self.campos_orden = ['x_studio_oportunidad_crm', 'x_studio_vendedor_crm',
+                             'x_studio_nit_vendendor_crm']
+        self.almacenes = {'code': {'WH1': [31]}, 'name': {}}
 
     def execute_kw(self, db, uid, key, model, method, args, kwargs):
         if method == 'fields_get':
+            if model == 'sale.order':
+                return {k: {'type': 'char'} for k in self.campos_orden}
             return {'product_uom_id': {'type': 'many2one'}}
         if method == 'search':
             dominio = args[0][0]
@@ -30,6 +35,8 @@ class FakeRemoto:
                 return self.pricelists.get(valor, [])
             if model == 'product.product':
                 return self.products.get(campo, {}).get(valor, [])
+            if model == 'stock.warehouse':
+                return self.almacenes.get(campo, {}).get(valor, [])
             if model == 'uom.uom':
                 return self.uoms.get(valor, [])
         if method == 'create':
@@ -225,6 +232,64 @@ class TestCrmIncomel(TransactionCase):
                 self.lead.action_confirmar_venta_incomel()
         self.assertNotIn('SECRETO-123', str(cm.exception))
         self.assertFalse(self.lead.remote_order_id)
+
+    def test_p6_numero_de_lead_consecutivo(self):
+        a = self.env['crm.lead'].create({'name': 'A6'})
+        b = self.env['crm.lead'].create({'name': 'B6'})
+        self.assertTrue(a.numero_lead and b.numero_lead)
+        self.assertNotEqual(a.numero_lead, b.numero_lead)
+        self.assertFalse(a.copy().numero_lead == a.numero_lead)
+
+    def test_p6_confirmar_envia_numero_vendedor_nit_y_almacen(self):
+        self._activar()
+        usuario = self.env.user
+        usuario.partner_id.vat = 'NIT-VEND-1'
+        self.lead.user_id = usuario
+        almacen = self.env['stock.warehouse'].search([], limit=1)
+        almacen.code = 'WH1'
+        self.lead.almacen_id = almacen
+        remoto = FakeRemoto()
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()
+        vals = remoto.creados[0][1]
+        self.assertEqual(vals['warehouse_id'], 31)
+        self.assertEqual(vals['pricelist_id'], 5)
+        self.assertEqual(vals['x_studio_oportunidad_crm'], self.lead.numero_lead)
+        self.assertEqual(vals['x_studio_vendedor_crm'], usuario.name)
+        self.assertEqual(vals['x_studio_nit_vendendor_crm'], 'NIT-VEND-1')
+
+    def test_p6_campos_remotos_inexistentes_se_omiten_y_se_avisa(self):
+        self._activar()
+        self.lead.user_id = self.env.user
+        remoto = FakeRemoto()
+        remoto.campos_orden = ['x_studio_oportunidad_crm']
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()
+        vals = remoto.creados[0][1]
+        self.assertIn('x_studio_oportunidad_crm', vals)
+        self.assertNotIn('x_studio_vendedor_crm', vals)
+        self.assertTrue(any('x_studio_vendedor_crm' in str(m)
+                            for m in self.lead.message_ids.mapped('body')))
+
+    def test_p6_almacen_inexistente_en_remoto_no_crea_orden(self):
+        self._activar()
+        almacen = self.env['stock.warehouse'].search([], limit=1)
+        self.lead.almacen_id = almacen
+        remoto = FakeRemoto()
+        remoto.almacenes = {'code': {}, 'name': {}}
+        with patch(PROXY, side_effect=_factory(remoto)):
+            with self.assertRaises(UserError):
+                self.lead.action_confirmar_venta_incomel()
+        self.assertFalse(remoto.creados)
+
+    def test_p6_wizard_muestra_disponible_del_almacen_elegido(self):
+        almacen = self.env['stock.warehouse'].search([], limit=1)
+        wiz = self.env['crm.lead.disponibilidad.wizard'].create({
+            'lead_id': self.lead.id, 'product_id': self.producto.id, 'almacen_id': almacen.id})
+        self.env['crm.lead.disponibilidad.wizard.line'].create({
+            'wizard_id': wiz.id, 'warehouse_id': almacen.id, 'disponible': 7.0})
+        self.assertEqual(wiz.disponible_almacen, 7.0)
+
 
 
 HTTP = 'odoo.addons.crm_incomel.models.crm_lead.requests'
@@ -606,3 +671,4 @@ class TestDisponibilidadIncomel(TransactionCase):
         wiz.resultado_elegido_id = wiz.resultado_ids.filtered(lambda r: r.almacen_codigo == 'BN')
         wiz.action_agregar_linea()
         self.assertFalse(self.lead.line_ids.chasis)
+

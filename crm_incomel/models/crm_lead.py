@@ -35,6 +35,10 @@ class CrmLead(models.Model):
     almacen_id = fields.Many2one(
         'stock.warehouse', string='Almacén', check_company=True, tracking=True,
         domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
+    numero_lead = fields.Char(
+        string='Número de lead', readonly=True, copy=False, index=True, tracking=True,
+        help='Número consecutivo que se asigna al crear la oportunidad. '
+             'Se envía a Incomel al confirmar la venta.')
     line_ids = fields.One2many('crm.lead.line', 'lead_id', string='Líneas de la venta', copy=True)
     amount_untaxed_lines = fields.Monetary(
         string='Base imponible', compute='_compute_amount_lines', currency_field='currency_id')
@@ -43,6 +47,14 @@ class CrmLead(models.Model):
     conexion_incomel_activa = fields.Boolean(compute='_compute_conexion_incomel_activa')
     remote_order_id = fields.Integer(string='ID de la orden en Incomel', readonly=True, copy=False)
     remote_order_name = fields.Char(string='Orden de venta en Incomel', readonly=True, copy=False)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('numero_lead'):
+                vals['numero_lead'] = self.env['ir.sequence'].sudo().next_by_code(
+                    'crm.lead.incomel') or False
+        return super().create(vals_list)
 
     @api.depends('partner_id', 'company_id')
     def _compute_pricelist_id(self):
@@ -298,6 +310,48 @@ class CrmLead(models.Model):
                 return ids[0]
         return False
 
+    def _incomel_nit_vendedor(self):
+        """NIT del vendedor: `vat` del contacto del usuario (res.users.partner_id).
+
+        Si está vacío y existe hr.employee (módulo Empleados instalado), se usa la
+        identificación del empleado ligado al usuario. Devuelve '' si no hay ninguno.
+        """
+        usuario = self.user_id
+        if not usuario:
+            return ''
+        nit = (usuario.partner_id.vat or '').strip()
+        if not nit and 'hr.employee' in self.env:
+            empleado = self.env['hr.employee'].sudo().search(
+                [('user_id', '=', usuario.id)], limit=1)
+            nit = (empleado.identification_id or '').strip() if empleado else ''
+        return nit
+
+    def _incomel_almacen_orden(self):
+        """Almacén local de la orden: el de la oportunidad; si no hay, el de las líneas
+        (el primero, si las líneas usan varios almacenes)."""
+        self.ensure_one()
+        if self.almacen_id:
+            return self.almacen_id
+        for linea in self.line_ids.sorted(lambda l: (l.sequence, l.id)):
+            if linea.warehouse_id:
+                return linea.warehouse_id
+        return self.env['stock.warehouse']
+
+    def _incomel_datos_extra_orden(self, remoto):
+        """Datos adicionales de la orden (campos personalizados del Odoo de Incomel).
+
+        Solo se envían los campos que existen en el remoto; devuelve (valores, faltantes).
+        """
+        deseados = {
+            'x_studio_oportunidad_crm': self.numero_lead or '',
+            'x_studio_vendedor_crm': self.user_id.name or '',
+            'x_studio_nit_vendendor_crm': self._incomel_nit_vendedor(),
+        }
+        campos = remoto.execute('sale.order', 'fields_get', attributes=['type'])
+        valores = {k: v for k, v in deseados.items() if v and k in campos}
+        faltantes = [k for k, v in deseados.items() if v and k not in campos]
+        return valores, faltantes
+
     def _preparar_orden_remota(self, remoto):
         """Resuelve cliente, lista de precios y productos en el remoto. No crea nada."""
         self.ensure_one()
@@ -324,6 +378,18 @@ class CrmLead(models.Model):
             raise UserError(
                 'No se encontró la lista de precios «%s» en Incomel. No se creó ninguna orden.'
                 % self.pricelist_id.name)
+        almacen = self._incomel_almacen_orden()
+        almacen_remoto = False
+        if almacen:
+            dominios = []
+            if almacen.code:
+                dominios.append([('code', '=', almacen.code)])
+            dominios.append([('name', '=', almacen.name)])
+            almacen_remoto = self._buscar_uno(remoto, 'stock.warehouse', dominios, 'almacén')
+            if not almacen_remoto:
+                raise UserError(
+                    'No se encontró el almacén «%s» en Incomel (se busca por código y luego por '
+                    'nombre exacto). No se creó ninguna orden.' % almacen.display_name)
         campos_linea = remoto.execute('sale.order.line', 'fields_get', attributes=['type'])
         campo_uom = 'product_uom_id' if 'product_uom_id' in campos_linea else 'product_uom'
         lineas = []
@@ -357,12 +423,15 @@ class CrmLead(models.Model):
                 'No se encontraron estos productos en Incomel (se busca por referencia interna '
                 'y luego por nombre exacto): %s. No se creó ninguna orden.'
                 % ', '.join(faltantes))
-        return {
+        orden = {
             'partner_id': partner_remoto,
             'pricelist_id': lista_remota,
             'origin': self.name,
             'order_line': lineas,
         }
+        if almacen_remoto:
+            orden['warehouse_id'] = almacen_remoto
+        return orden
 
     def action_confirmar_venta_incomel(self):
         self.ensure_one()
@@ -373,6 +442,8 @@ class CrmLead(models.Model):
         remoto = conexion._cliente_remoto()
         try:
             valores = self._preparar_orden_remota(remoto)
+            extra, faltantes = self._incomel_datos_extra_orden(remoto)
+            valores.update(extra)
             orden_id = remoto.execute('sale.order', 'create', valores)
             nombre = remoto.execute('sale.order', 'read', [orden_id], fields=['name'])
         except UserError:
@@ -383,7 +454,12 @@ class CrmLead(models.Model):
             raise UserError('No se pudo crear la orden en Incomel: %s' % mensaje_error(exc))
         nombre = nombre[0]['name'] if nombre else str(orden_id)
         self.write({'remote_order_id': orden_id, 'remote_order_name': nombre})
-        self.message_post(body='Orden de venta %s creada en Incomel (id %s).' % (nombre, orden_id))
+        aviso = ''
+        if faltantes:
+            aviso = (' No se enviaron estos campos porque no existen en Incomel: %s.'
+                     % ', '.join(faltantes))
+        self.message_post(body='Orden de venta %s creada en Incomel (id %s).%s'
+                          % (nombre, orden_id, aviso))
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',

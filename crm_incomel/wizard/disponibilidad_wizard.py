@@ -25,6 +25,10 @@ class DisponibilidadWizard(models.TransientModel):
     consultado = fields.Boolean(readonly=True)
     resultado_ids = fields.One2many('crm.lead.disponibilidad.wizard.line', 'wizard_id',
                                     string='Disponibilidad')
+    disponible_almacen = fields.Float(
+        string='Disponible en el almacén', digits='Product Unit', readonly=True,
+        compute='_compute_disponible_almacen',
+        help='Existencias del producto dentro del almacén elegido (según la consulta a Incomel).')
     resultado_elegido_id = fields.Many2one(
         'crm.lead.disponibilidad.wizard.line', string='Almacén elegido',
         domain="[('wizard_id', '=', id)]")
@@ -34,6 +38,13 @@ class DisponibilidadWizard(models.TransientModel):
         for wiz in self:
             if not wiz.almacen_id:
                 wiz.almacen_id = wiz.lead_id.almacen_id
+
+    @api.depends('consultado', 'almacen_id', 'resultado_ids.disponible',
+                 'resultado_ids.warehouse_id')
+    def _compute_disponible_almacen(self):
+        for wiz in self:
+            filas = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == wiz.almacen_id)
+            wiz.disponible_almacen = sum(filas.mapped('disponible')) if wiz.almacen_id else 0.0
 
     def action_quitar_almacen(self):
         """El radio no permite vaciar la selección: este botón vuelve a «todos los almacenes»."""
