@@ -5,6 +5,8 @@ Nunca registra ni devuelve la API Key en mensajes de error.
 import http.client
 import xmlrpc.client
 
+from . import mapeo
+
 TIMEOUT = 30
 
 
@@ -71,9 +73,84 @@ class ConexionRemota:
             n for n, d in info.items()
             if d.get('store', True) and d.get('type') not in ('binary', 'one2many'))
 
-    def descargar(self, model, domain):
-        campos = self.campos_descargables(model)
-        return self.execute(model, 'search_read', domain or [], fields=campos)
+    def idiomas_activos(self):
+        """Códigos de idioma activos en el remoto (solo lectura). [] si no se pudo consultar."""
+        try:
+            filas = self.execute('res.lang', 'search_read', [('active', '=', True)],
+                                 fields=['code'], limit=100)
+            return [f['code'] for f in filas if isinstance(f, dict) and f.get('code')]
+        except Exception:  # noqa: BLE001 - la descarga sigue con el idioma configurado
+            return []
+
+    def descargar(self, model, domain, lang=None, configurados=None):
+        """Descarga los registros. Con `lang` los nombres vienen traducidos a ese idioma.
+
+        Para los modelos de mapeo.MAPEOS agrega a cada registro la clave `__incomel__` con los
+        campos personalizados ya resueltos ({campo_local: valor}). `configurados` son los
+        nombres remotos fijados por el administrador ({campo_local: nombre_remoto}).
+        """
+        contexto = {'lang': lang} if lang else {}
+        info = self.execute(
+            model, 'fields_get', attributes=['type', 'store', 'string', 'selection'],
+            context=contexto)
+        campos = sorted(
+            n for n, d in info.items()
+            if d.get('store', True) and d.get('type') not in ('binary', 'one2many'))
+        resueltos = {}
+        for local, etiquetas, candidatos, tipos in mapeo.MAPEOS.get(model, ()):
+            nombre = mapeo.resolver_campo(
+                info, (configurados or {}).get(local, ''), candidatos, etiquetas, tipos)
+            if nombre:
+                resueltos[local] = nombre
+                if nombre not in campos:
+                    campos.append(nombre)   # p. ej. la lista de precios no es almacenada
+        filas = self.execute(model, 'search_read', domain or [], fields=campos, context=contexto)
+        etiquetas = self._etiquetas_contacto(model, filas, info, contexto)
+        if resueltos or etiquetas:
+            monedas = self._monedas_listas(filas, resueltos, info, contexto)
+            for fila in filas:
+                extra = {local: mapeo.convertir_valor(fila.get(nombre), info.get(nombre))
+                         for local, nombre in resueltos.items()}
+                lista = extra.get('property_product_pricelist')
+                if lista and lista in monedas:
+                    extra[mapeo.CLAVE_MONEDA_LISTA] = monedas[lista]
+                if fila.get('id') in etiquetas:
+                    extra[mapeo.CLAVE_ETIQUETAS] = etiquetas[fila['id']]
+                fila[mapeo.CLAVE_MAPEADO] = extra
+        return filas
+
+    def _etiquetas_contacto(self, model, filas, info, contexto):
+        """{id de contacto: [nombres de etiquetas]} (en el idioma pedido). Solo res.partner."""
+        if model != 'res.partner' or 'category_id' not in info:
+            return {}
+        ids = sorted({i for f in filas for i in (f.get('category_id') or [])})
+        if not ids:
+            return {}
+        try:
+            cats = self.execute('res.partner.category', 'read', ids, fields=['name'],
+                                context=contexto)
+            nombres = {c['id']: c['name'] for c in cats if isinstance(c, dict)}
+        except Exception:  # noqa: BLE001 - las etiquetas son opcionales
+            return {}
+        return {f['id']: [nombres[i] for i in f.get('category_id') or [] if i in nombres]
+                for f in filas if f.get('id') is not None}
+
+    def _monedas_listas(self, filas, resueltos, info, contexto):
+        """{nombre de lista: nombre de moneda} de las listas de precios descargadas."""
+        nombre_campo = resueltos.get('property_product_pricelist')
+        if not nombre_campo:
+            return {}
+        ids = sorted({f[nombre_campo][0] for f in filas
+                      if isinstance(f.get(nombre_campo), (list, tuple)) and f[nombre_campo]})
+        if not ids:
+            return {}
+        try:
+            listas = self.execute('product.pricelist', 'read', ids, fields=['name', 'currency_id'],
+                                  context=contexto)
+            return {l['name']: l['currency_id'][1] for l in listas
+                    if isinstance(l, dict) and l.get('currency_id')}
+        except Exception:  # noqa: BLE001 - la moneda es opcional
+            return {}
 
 
 def mensaje_error(exc):

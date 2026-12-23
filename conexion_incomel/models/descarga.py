@@ -5,6 +5,7 @@ import logging
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 
+from . import mapeo
 from .xmlrpc_client import mensaje_error
 
 _logger = logging.getLogger(__name__)
@@ -108,7 +109,11 @@ class DescargaIncomel(models.Model):
             raise UserError('Seleccione el modelo a descargar.')
         dom = self._dominio_descarga()
         try:
-            datos = self.conexion_id._cliente_remoto().descargar(self.model_id.model, dom)
+            remoto = self.conexion_id._cliente_remoto()
+            lang = self.conexion_id._idioma_efectivo(remoto)
+            datos = remoto.descargar(
+                self.model_id.model, dom, lang=lang or None,
+                configurados=self.conexion_id._campos_remotos_configurados(self.model_id.model))
             contenido = json.dumps(datos, ensure_ascii=False).encode('utf-8')
             self.write({
                 'resultado': base64.b64encode(contenido),
@@ -190,7 +195,102 @@ class DescargaIncomel(models.Model):
             if campo.type != 'boolean' and (valor is False or valor is None or valor == ''):
                 continue  # un valor remoto vacío nunca pisa el dato local
             vals[nombre] = valor
+        vals.update(self._valores_mapeados(modelo, registro, avisos))
         return vals
+
+    def _valores_mapeados(self, modelo, registro, avisos):
+        """Valores de los campos locales «Incomel» (producto/contacto) ya resueltos al descargar.
+
+        Los vacíos no pisan el dato local (salvo casillas). Almacén de venta: se busca por
+        código y luego por nombre; si no existe, se omite con aviso.
+        """
+        extra = registro.get(mapeo.CLAVE_MAPEADO) or {}
+        vals = {}
+        for local, *_resto in mapeo.MAPEOS.get(modelo._name, ()):
+            if local == 'property_product_pricelist' or local not in extra:
+                continue
+            campo = modelo._fields.get(local)
+            valor = extra[local]
+            if campo is None:
+                continue
+            if campo.type == 'boolean':
+                vals[local] = bool(valor)
+                continue
+            if not valor:
+                continue
+            if campo.type == 'many2one':
+                encontrado = self._buscar_relacionado(campo.comodel_name, valor)
+                if encontrado:
+                    vals[local] = encontrado.id
+                else:
+                    avisos.add('%s: no se encontró «%s»' % (campo.string, valor))
+            elif campo.type == 'date':
+                fecha = str(valor)[:10]
+                try:
+                    fields.Date.to_date(fecha)
+                    vals[local] = fecha
+                except (ValueError, TypeError):
+                    avisos.add('%s: fecha «%s» no válida, se omitió' % (campo.string, valor))
+            else:
+                vals[local] = valor
+        if modelo._name == 'res.partner':
+            vals.update(self._valores_etiquetas(registro, avisos))
+        return vals
+
+    def _buscar_relacionado(self, comodelo, nombre):
+        """Registro local por código y luego por nombre exacto (ambos opcionales)."""
+        modelo = self.env[comodelo].with_context(active_test=False)
+        dominios = []
+        if 'code' in modelo._fields:
+            dominios.append([('code', '=', nombre)])
+        if modelo._rec_name:
+            dominios.append([(modelo._rec_name, '=', nombre)])
+        for dom in dominios:
+            res = modelo.search(dom, limit=1)
+            if res:
+                return res
+        return modelo.browse()
+
+    def _valores_etiquetas(self, registro, avisos):
+        """Etiquetas del contacto (category_id): se enlazan por nombre; las que no existen se
+        omiten con aviso (no se crean). Solo agrega etiquetas, nunca quita las locales."""
+        nombres = (registro.get(mapeo.CLAVE_MAPEADO) or {}).get(mapeo.CLAVE_ETIQUETAS) or []
+        ids = []
+        for nombre in nombres:
+            res = self.env['res.partner.category'].with_context(active_test=False).search(
+                [('name', '=', nombre)], limit=1)
+            if res:
+                ids.append(res.id)
+            else:
+                avisos.add('Etiqueta: no se encontró «%s»' % nombre)
+        return {'category_id': [(4, i) for i in ids]} if ids else {}
+
+    def _asignar_lista_precios(self, partner, registro, avisos):
+        """Asigna al contacto la lista de precios del remoto, enlazada por nombre.
+
+        Si no existe una lista local con ese nombre se crea (moneda: la de la lista remota si
+        existe aquí, si no la de la compañía). Una lista archivada se reutiliza tal cual.
+        """
+        extra = registro.get(mapeo.CLAVE_MAPEADO) or {}
+        nombre = (extra.get('property_product_pricelist') or '').strip()
+        if not nombre or 'property_product_pricelist' not in partner._fields:
+            return
+        Lista = self.env['product.pricelist'].with_context(active_test=False)
+        lista = Lista.search([('name', '=', nombre)], order='id', limit=1)
+        if not lista:
+            moneda = self.env.company.currency_id
+            nombre_moneda = extra.get(mapeo.CLAVE_MONEDA_LISTA)
+            if nombre_moneda:
+                res = self.env['res.currency'].with_context(active_test=False).search(
+                    [('name', '=', nombre_moneda)], limit=1)
+                if res:
+                    moneda = res
+            lista = Lista.create({'name': nombre, 'currency_id': moneda.id})
+            avisos.add('Lista de precios «%s» creada' % nombre)
+        if lista.active is False:
+            avisos.add('Lista de precios «%s» está archivada' % nombre)
+        if partner.property_product_pricelist != lista:
+            partner.property_product_pricelist = lista
 
     def _compania_almacen(self, registro):
         """Compañía local del almacén remoto (por nombre); si no se encuentra, la actual."""
@@ -313,9 +413,12 @@ class DescargaIncomel(models.Model):
                         if vals:
                             existente.write(vals)
                         actualizados += 1
+                        local = existente
                     else:
-                        modelo.create(vals)
+                        local = modelo.create(vals)
                         creados += 1
+                    if modelo._name == 'res.partner':
+                        self._asignar_lista_precios(local, registro, avisos)
         except Exception as exc:  # noqa: BLE001
             raise UserError('No se pudo cargar la información; no se creó ni se actualizó ningún registro. %s' % exc)
         self.state = 'cargado'

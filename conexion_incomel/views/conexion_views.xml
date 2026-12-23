@@ -37,6 +37,7 @@
                         <field name="db_name"/>
                         <field name="username"/>
                         <field name="api_key" password="True"/>
+                        <field name="idioma_remoto" placeholder="es_GT"/>
                     </group>
                 </sheet>
             </form>

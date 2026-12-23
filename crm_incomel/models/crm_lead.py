@@ -439,9 +439,15 @@ class CrmLead(models.Model):
                 faltantes.append('Nro Autorización Netfinance')
         return valores, faltantes
 
-    def _preparar_orden_remota(self, remoto):
-        """Resuelve cliente, lista de precios y productos en el remoto. No crea nada."""
+    def _preparar_orden_remota(self, remoto, avisos=None):
+        """Resuelve cliente, lista de precios y productos en el remoto. No crea nada.
+
+        `avisos` (lista) recibe los campos que no se pudieron enviar. No se guarda en el
+        registro: Odoo no permite atributos libres en los recordsets.
+        """
         self.ensure_one()
+        if avisos is None:
+            avisos = []
         if not self.partner_id:
             raise UserError('Seleccione el cliente de la oportunidad antes de confirmar la venta.')
         if not self.pricelist_id:
@@ -487,7 +493,6 @@ class CrmLead(models.Model):
         campo_chasis = self._incomel_campo_remoto(
             campos_linea, (params.get_param(PARAM_CAMPO_LINEA_CHASIS) or '').strip(),
             CANDIDATOS_LINEA_CHASIS, lambda e: 'CHASIS' in e, tipos=('char', 'text', 'many2one'))
-        self._incomel_avisos_envio = []
         cache_almacenes = {}
         campo_uom = 'product_uom_id' if 'product_uom_id' in campos_linea else 'product_uom'
         lineas = []
@@ -527,17 +532,17 @@ class CrmLead(models.Model):
                                       [('name', '=', nombre)]], 'chasis')
                     if lote:
                         vals[campo_chasis] = lote
-                    elif 'Chasis %s' % nombre not in self._incomel_avisos_envio:
-                        self._incomel_avisos_envio.append('Chasis %s' % nombre)
+                    elif 'Chasis %s' % nombre not in avisos:
+                        avisos.append('Chasis %s' % nombre)
                 elif campo_chasis:
                     vals[campo_chasis] = chasis
-                elif 'Chasis' not in self._incomel_avisos_envio:
-                    self._incomel_avisos_envio.append('Chasis')
+                elif 'Chasis' not in avisos:
+                    avisos.append('Chasis')
             alm_linea = linea.warehouse_id or almacen
             if alm_linea:
                 if not campo_alm:
-                    if 'Almacén de la línea' not in self._incomel_avisos_envio:
-                        self._incomel_avisos_envio.append('Almacén de la línea')
+                    if 'Almacén de la línea' not in avisos:
+                        avisos.append('Almacén de la línea')
                 elif campos_linea[campo_alm].get('type') == 'many2one':
                     if alm_linea.id not in cache_almacenes:
                         doms = []
@@ -599,9 +604,10 @@ class CrmLead(models.Model):
         conexion = self._conexion_incomel()
         try:
             remoto = conexion._cliente_remoto()
-            valores = self._preparar_orden_remota(remoto)
+            avisos = []
+            valores = self._preparar_orden_remota(remoto, avisos)
             extra, faltantes = self._incomel_datos_extra_orden(remoto)
-            faltantes = list(faltantes) + list(getattr(self, '_incomel_avisos_envio', []))
+            faltantes = list(faltantes) + list(avisos)
             valores.update(extra)
             orden_id = remoto.execute('sale.order', 'create', valores)
             nombre = remoto.execute('sale.order', 'read', [orden_id], fields=['name'])

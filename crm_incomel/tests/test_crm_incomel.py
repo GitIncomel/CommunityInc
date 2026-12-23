@@ -327,6 +327,26 @@ class TestCrmIncomel(TransactionCase):
             self.lead.action_confirmar_venta_incomel()
         self.assertNotIn('x_studio_nro_autorizacion_netfinance', remoto.creados[0][1])
 
+    def test_p8_confirmar_con_chasis_vacio_no_da_error(self):
+        # Antes: AttributeError «_incomel_avisos_envio» al confirmar (chasis vacío o no).
+        self._activar()
+        self.lead.line_ids.write({'chasis': False})
+        remoto = self._remoto7()
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()
+        self.assertEqual(self.lead.estado_venta, 'confirmado')
+        self.assertFalse(self.lead.error_envio)
+        self.assertNotIn('x_studio_chasis', remoto.creados[0][1]['order_line'][0][2])
+
+    def test_p8_sin_campo_remoto_de_chasis_no_bloquea(self):
+        self._activar()
+        self.lead.line_ids.write({'chasis': 'CH-1'})
+        remoto = self._remoto7()
+        del remoto.campos_linea['x_studio_chasis']
+        with patch(PROXY, side_effect=_factory(remoto)):
+            self.lead.action_confirmar_venta_incomel()
+        self.assertEqual(self.lead.estado_venta, 'confirmado')
+
     def test_p7_envio_fallido_guarda_error_y_confirmado_bloquea(self):
         self._activar()
         remoto = FakeRemoto(partners={'vat': {}, 'name': {}})
