@@ -82,7 +82,7 @@ class ConexionRemota:
         except Exception:  # noqa: BLE001 - la descarga sigue con el idioma configurado
             return []
 
-    def descargar(self, model, domain, lang=None, configurados=None, limite=None):
+    def descargar(self, model, domain, lang=None, configurados=None, limite=None, extras=None):
         """Descarga los registros. Con `lang` los nombres vienen traducidos a ese idioma.
 
         Para los modelos de mapeo.MAPEOS agrega a cada registro la clave `__incomel__` con los
@@ -104,9 +104,18 @@ class ConexionRemota:
                 resueltos[local] = nombre
                 if nombre not in campos:
                     campos.append(nombre)   # p. ej. la lista de precios no es almacenada
+        explicitos = list(mapeo.CAMPOS_PLANTILLA_PRODUCTO) if model == 'product.template' else []
+        for nombre in explicitos + list(extras or ()):
+            if nombre in info and nombre not in campos and \
+                    info[nombre].get('type') not in ('binary', 'one2many'):
+                campos.append(nombre)
         extra = {'limit': limite} if limite else {}
         filas = self.execute(model, 'search_read', domain or [], fields=campos,
                              context=contexto, **extra)
+        if model == 'product.product':
+            # La variante solo tiene almacenados barcode/default_code/...; nombre, precio,
+            # categoría, UdM y los campos de Incomel viven en la plantilla: se leen de ahí.
+            self._fusionar_plantillas(filas, lang, configurados, extras)
         etiquetas = self._etiquetas_contacto(model, filas, info, contexto)
         if resueltos or etiquetas:
             monedas = self._monedas_listas(filas, resueltos, info, contexto)
@@ -120,6 +129,38 @@ class ConexionRemota:
                     extra[mapeo.CLAVE_ETIQUETAS] = etiquetas[fila['id']]
                 fila[mapeo.CLAVE_MAPEADO] = extra
         return filas
+
+    def _fusionar_plantillas(self, filas, lang, configurados, extras):
+        """Completa cada variante con los datos de su plantilla (nombre, precio, categoría, UdM,
+        campos de Incomel...). Los datos propios de la variante (código de barras, referencia,
+        id) tienen prioridad; en `__incomel__` un valor vacío de la variante no pisa el de la
+        plantilla."""
+        ids = sorted({f['product_tmpl_id'][0] for f in filas
+                      if isinstance(f.get('product_tmpl_id'), (list, tuple)) and f['product_tmpl_id']})
+        if not ids:
+            return
+        plantillas = {p['id']: p for p in self.descargar(
+            'product.template', [('id', 'in', ids)], lang=lang, configurados=configurados,
+            extras=extras)}
+        for fila in filas:
+            tmpl = plantillas.get((fila.get('product_tmpl_id') or [None])[0])
+            if not tmpl:
+                continue
+            propio = dict(fila)
+            mapa = dict(tmpl.get(mapeo.CLAVE_MAPEADO) or {})
+            for clave, valor in (propio.get(mapeo.CLAVE_MAPEADO) or {}).items():
+                if valor or clave not in mapa:
+                    mapa[clave] = valor
+            for clave, valor in tmpl.items():
+                if clave not in ('id', mapeo.CLAVE_MAPEADO):
+                    fila.setdefault(clave, valor)
+            for clave, valor in propio.items():
+                if clave == mapeo.CLAVE_MAPEADO:
+                    continue
+                if valor not in (False, None, '') or clave not in fila:
+                    fila[clave] = valor
+            if mapa:
+                fila[mapeo.CLAVE_MAPEADO] = mapa
 
     def _etiquetas_contacto(self, model, filas, info, contexto):
         """{id de contacto: [nombres de etiquetas]} (en el idioma pedido). Solo res.partner."""

@@ -56,6 +56,16 @@ MAPEO_CONTACTO = (
      ('property_product_pricelist',), ('many2one',)),
 )
 
+# Campos de la plantilla del producto que se leen siempre de forma explícita (además de todos los
+# almacenados). En product.product casi todos son heredados de la plantilla y NO son almacenados,
+# por eso una lectura «solo almacenados» de product.product no los traía (causa de la parte 10).
+CAMPOS_PLANTILLA_PRODUCTO = (
+    'name', 'list_price', 'standard_price', 'categ_id', 'uom_id', 'uom_po_id', 'type',
+    'detailed_type', 'description_sale', 'sale_ok', 'purchase_ok', 'company_id',
+)
+PARAM_CAMPOS_EXTRA = 'conexion_incomel.campos_extra.'   # + modelo: nombres remotos separados por coma
+CAMPOS_NO_COPIAR_PRODUCTO = ('product_tmpl_id', 'product_variant_ids', 'product_variant_id')
+
 MAPEOS = {
     'product.template': MAPEO_PRODUCTO,
     'product.product': MAPEO_PRODUCTO,

@@ -50,6 +50,14 @@ class ConexionIncomel(models.Model):
                 res[local] = valor
         return res
 
+    @api.model
+    def _campos_remotos_extra(self, modelo):
+        """Campos remotos adicionales a leer (parámetro `conexion_incomel.campos_extra.<modelo>`,
+        nombres separados por coma). Para campos propios que se quieran traer en la descarga."""
+        valor = self.env['ir.config_parameter'].sudo().get_param(
+            mapeo.PARAM_CAMPOS_EXTRA + modelo) or ''
+        return [c.strip() for c in valor.split(',') if c.strip()]
+
     def _cliente_remoto(self):
         self.ensure_one()
         return ConexionRemota(self.url, self.db_name, self.username, self.api_key)

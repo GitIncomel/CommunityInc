@@ -14,6 +14,8 @@ _logger = logging.getLogger(__name__)
 CAMPOS_IGNORADOS = {
     'id', 'create_uid', 'create_date', 'write_uid', 'write_date',
     '__last_update', 'display_name',
+    # La variante nunca se enlaza a una plantilla local por nombre: se crea/usa la suya.
+    'product_tmpl_id', 'product_variant_ids', 'product_variant_id',
 }
 
 
@@ -113,7 +115,8 @@ class DescargaIncomel(models.Model):
             lang = self.conexion_id._idioma_efectivo(remoto)
             datos = remoto.descargar(
                 self.model_id.model, dom, lang=lang or None,
-                configurados=self.conexion_id._campos_remotos_configurados(self.model_id.model))
+                configurados=self.conexion_id._campos_remotos_configurados(self.model_id.model),
+                extras=self.conexion_id._campos_remotos_extra(self.model_id.model))
             contenido = json.dumps(datos, ensure_ascii=False).encode('utf-8')
             self.write({
                 'resultado': base64.b64encode(contenido),
@@ -155,7 +158,8 @@ class DescargaIncomel(models.Model):
                 registro['type'] = tipo
             else:
                 registro.pop('type', None)
-            registro.pop('uom_po_id', None)
+            # uom_po_id (UdM de compra) no existe en Odoo 19: si aquí no hay ese campo se ignora
+            # sola más adelante; si existe, se copia.
         return registro
 
     def _preparar_valores(self, registro, modelo, avisos):
@@ -167,14 +171,23 @@ class DescargaIncomel(models.Model):
             campo = campos.get(nombre)
             if nombre in CAMPOS_IGNORADOS or campo is None:
                 continue
-            if not campo.store or campo.compute or campo.readonly or campo.type in (
-                    'binary', 'one2many', 'many2many', 'properties'):
+            # Los campos heredados de la plantilla (product.product: nombre, precio, categoría,
+            # UdM, campos de Incomel) no son almacenados ni «normales» pero SÍ se pueden escribir.
+            heredado = bool(getattr(campo, 'inherited', False))
+            if campo.type in ('binary', 'one2many', 'many2many', 'properties'):
+                continue
+            if not heredado and (not campo.store or campo.compute or campo.readonly):
+                continue
+            if heredado and campo.readonly:
                 continue
             if campo.type == 'many2one':
                 if not valor:
                     continue
                 nombre_rel = valor[1] if isinstance(valor, (list, tuple)) and len(valor) > 1 else None
                 encontrado = False
+                if nombre_rel and campo.comodel_name == 'product.category':
+                    vals[nombre] = self._categoria_por_ruta(nombre_rel).id
+                    continue
                 if nombre_rel:
                     res = self.env[campo.comodel_name].name_search(
                         nombre_rel, operator='=', limit=1)
@@ -197,6 +210,18 @@ class DescargaIncomel(models.Model):
             vals[nombre] = valor
         vals.update(self._valores_mapeados(modelo, registro, avisos))
         return vals
+
+    def _categoria_por_ruta(self, ruta):
+        """Categoría de producto por nombre completo («A / B / C»); crea las que falten."""
+        Categoria = self.env['product.category'].with_context(active_test=False)
+        padre = Categoria.browse()
+        for parte in [p.strip() for p in ruta.split('/') if p.strip()]:
+            actual = Categoria.search(
+                [('name', '=', parte), ('parent_id', '=', padre.id or False)], order='id', limit=1)
+            if not actual:
+                actual = Categoria.create({'name': parte, 'parent_id': padre.id or False})
+            padre = actual
+        return padre
 
     def _valores_mapeados(self, modelo, registro, avisos):
         """Valores de los campos locales «Incomel» (producto/contacto) ya resueltos al descargar.
