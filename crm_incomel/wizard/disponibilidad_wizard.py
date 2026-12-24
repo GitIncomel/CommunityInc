@@ -17,7 +17,14 @@ class DisponibilidadWizard(models.TransientModel):
         help='Se toma de la oportunidad si está definido. Si se elige uno, solo se muestran '
              'las existencias de ese almacén.')
     company_id = fields.Many2one(related='lead_id.company_id')
-    product_id = fields.Many2one('product.product', string='Producto', required=True,
+    modo = fields.Selection(
+        [('existente', 'Producto existente'), ('consulta', 'Consulta de producto')],
+        string='Tipo de producto', default='existente', required=True)
+    codigo_consulta = fields.Char(
+        string='Código de barras a consultar',
+        help='Se busca en Incomel; si el producto no existe aquí, se crea con su información.')
+    aviso = fields.Text(string='Aviso', readonly=True)
+    product_id = fields.Many2one('product.product', string='Producto',
                                  domain="[('sale_ok', '=', True)]")
     barcode = fields.Char(string='Cod. Barras', related='product_id.barcode', readonly=True)
     quantity = fields.Float(string='Cantidad', default=1.0, digits='Product Unit')
@@ -53,9 +60,10 @@ class DisponibilidadWizard(models.TransientModel):
         self._onchange_limpiar_resultado()
         return self._reabrir()
 
-    @api.onchange('product_id', 'quantity', 'almacen_id')
+    @api.onchange('product_id', 'quantity', 'almacen_id', 'modo', 'codigo_consulta')
     def _onchange_limpiar_resultado(self):
         self.consultado = False
+        self.aviso = False
         self.price = 0.0
         self.resultado_elegido_id = False
         self.resultado_ids = [(5, 0, 0)]
@@ -71,8 +79,30 @@ class DisponibilidadWizard(models.TransientModel):
             return Warehouse.search(domain_company + [('name', '=', nombre)], limit=1)
         return Warehouse
 
+    def action_buscar_producto(self):
+        """«Consulta de producto»: trae (o reutiliza) el producto por código de barras y sigue
+        igual que con un producto existente: consulta la disponibilidad."""
+        self.ensure_one()
+        conexion = self.lead_id._conexion_incomel()  # errores claros: sin conexión / desactivada
+        producto, avisos = self.env['conexion.incomel.importador'].importar_producto(
+            conexion, self.codigo_consulta)
+        nota = ('Producto «%s» listo. ' % producto.display_name)
+        if avisos:
+            nota += 'Campos sin relacionar: %s.' % '; '.join(avisos)
+        # Desde aquí es como un producto existente (el producto ya queda guardado).
+        self.write({'modo': 'existente', 'product_id': producto.id, 'codigo_consulta': False,
+                    'consultado': False, 'aviso': nota})
+        try:
+            with self.env.cr.savepoint():
+                return self.action_consultar_disponibilidad()
+        except UserError as exc:
+            self.aviso = '%s%s' % (nota, exc.args[0] if exc.args else exc)
+            return self._reabrir()
+
     def action_consultar_disponibilidad(self):
         self.ensure_one()
+        if not self.product_id:
+            raise UserError('Seleccione el producto.')
         if not self.product_id.barcode:
             raise UserError('El producto «%s» no tiene código de barras; es necesario para consultar la disponibilidad.'
                             % self.product_id.display_name)

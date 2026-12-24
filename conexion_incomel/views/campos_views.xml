@@ -1,17 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- Se agrega una pestaña «Incomel» dentro del cuaderno (notebook) del formulario: no depende
+         de la posición de ningún campo estándar, que puede cambiar entre versiones de Odoo. -->
     <record id="view_product_template_form_incomel" model="ir.ui.view">
         <field name="name">product.template.form.incomel</field>
         <field name="model">product.template</field>
         <field name="inherit_id" ref="product.product_template_form_view"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='barcode']" position="after">
-                <field name="incomel_modelo"/>
-                <field name="incomel_marca"/>
-                <field name="incomel_generico"/>
-                <field name="incomel_garantia"/>
-                <field name="incomel_color"/>
-                <field name="incomel_sale_warehouse" options="{'no_create': True}"/>
+            <xpath expr="//notebook" position="inside">
+                <page string="Incomel" name="incomel">
+                    <group>
+                        <group>
+                            <field name="incomel_modelo"/>
+                            <field name="incomel_marca"/>
+                            <field name="incomel_generico"/>
+                        </group>
+                        <group>
+                            <field name="incomel_garantia"/>
+                            <field name="incomel_color"/>
+                            <field name="incomel_sale_warehouse" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                </page>
             </xpath>
         </field>
     </record>
@@ -21,17 +31,23 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='vat']" position="after">
-                <field name="incomel_dpi"/>
-                <field name="incomel_pasaporte"/>
-                <field name="incomel_registro_fiscal"/>
-            </xpath>
-            <xpath expr="//field[@name='category_id']" position="after">
-                <field name="incomel_pequeno_contribuyente"/>
-                <field name="incomel_genero"/>
-                <field name="incomel_fecha_nacimiento"/>
-                <field name="incomel_tipo_contacto"/>
-                <field name="incomel_tipo_cliente"/>
+            <xpath expr="//notebook" position="inside">
+                <page string="Incomel" name="incomel">
+                    <group>
+                        <group>
+                            <field name="incomel_dpi"/>
+                            <field name="incomel_pasaporte"/>
+                            <field name="incomel_registro_fiscal"/>
+                            <field name="incomel_pequeno_contribuyente"/>
+                        </group>
+                        <group>
+                            <field name="incomel_genero"/>
+                            <field name="incomel_fecha_nacimiento"/>
+                            <field name="incomel_tipo_contacto"/>
+                            <field name="incomel_tipo_cliente"/>
+                        </group>
+                    </group>
+                </page>
             </xpath>
         </field>
     </record>

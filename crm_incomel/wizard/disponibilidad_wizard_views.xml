@@ -11,8 +11,14 @@
                 <group>
                     <group>
                         <field name="pricelist_id"/>
-                        <field name="product_id" options="{'no_create': True}"/>
-                        <field name="barcode"/>
+                        <field name="modo" widget="radio" options="{'horizontal': true}"/>
+                        <field name="product_id" options="{'no_create': True}"
+                               invisible="modo != 'existente'"
+                               required="modo == 'existente'"/>
+                        <field name="barcode" invisible="modo != 'existente'"/>
+                        <field name="codigo_consulta" invisible="modo != 'consulta'"
+                               required="modo == 'consulta'"
+                               placeholder="Escriba o escanee el código de barras"/>
                     </group>
                     <group>
                         <field name="quantity"/>
@@ -26,9 +32,16 @@
                     <button name="action_quitar_almacen" type="object" class="btn-link"
                             string="Ver todos los almacenes" invisible="not almacen_id"/>
                 </group>
-                <div invisible="consultado">
+                <field name="aviso" invisible="not aviso" nolabel="1" readonly="1"
+                       class="text-info"/>
+                <div invisible="consultado or modo != 'existente'">
                     <button name="action_consultar_disponibilidad" type="object"
                             string="Consultar disponibilidad" class="btn-primary"/>
+                </div>
+                <div invisible="consultado or modo != 'consulta'">
+                    <button name="action_buscar_producto" type="object"
+                            string="Buscar producto y consultar disponibilidad"
+                            class="btn-primary"/>
                 </div>
                 <group invisible="not consultado">
                     <field name="resultado_ids" nolabel="1" colspan="2">

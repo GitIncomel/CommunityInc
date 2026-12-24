@@ -82,7 +82,7 @@ class ConexionRemota:
         except Exception:  # noqa: BLE001 - la descarga sigue con el idioma configurado
             return []
 
-    def descargar(self, model, domain, lang=None, configurados=None):
+    def descargar(self, model, domain, lang=None, configurados=None, limite=None):
         """Descarga los registros. Con `lang` los nombres vienen traducidos a ese idioma.
 
         Para los modelos de mapeo.MAPEOS agrega a cada registro la clave `__incomel__` con los
@@ -104,7 +104,9 @@ class ConexionRemota:
                 resueltos[local] = nombre
                 if nombre not in campos:
                     campos.append(nombre)   # p. ej. la lista de precios no es almacenada
-        filas = self.execute(model, 'search_read', domain or [], fields=campos, context=contexto)
+        extra = {'limit': limite} if limite else {}
+        filas = self.execute(model, 'search_read', domain or [], fields=campos,
+                             context=contexto, **extra)
         etiquetas = self._etiquetas_contacto(model, filas, info, contexto)
         if resueltos or etiquetas:
             monedas = self._monedas_listas(filas, resueltos, info, contexto)

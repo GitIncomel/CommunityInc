@@ -10,6 +10,8 @@
                 <field name="conexion_incomel_activa" invisible="1"/>
                 <field name="remote_order_id" invisible="1"/>
                 <field name="es_lista_credito" invisible="1"/>
+                <field name="type" invisible="1"/>
+                <field name="active" invisible="1"/>
                 <button name="action_confirmar_venta_incomel" type="object" string="Confirmar venta"
                         class="btn-primary"
                         invisible="not conexion_incomel_activa or remote_order_id or estado_venta == 'confirmado' or type == 'lead' or not active"
