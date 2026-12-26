@@ -1,27 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Se agrega una pestaña «Incomel» dentro del cuaderno (notebook) del formulario: no depende
-         de la posición de ningún campo estándar, que puede cambiar entre versiones de Odoo. -->
+    <!-- Los campos de Incomel se muestran al final de la pestaña «Información general». -->
     <record id="view_product_template_form_incomel" model="ir.ui.view">
         <field name="name">product.template.form.incomel</field>
         <field name="model">product.template</field>
         <field name="inherit_id" ref="product.product_template_form_view"/>
         <field name="arch" type="xml">
-            <xpath expr="//notebook" position="inside">
-                <page string="Incomel" name="incomel">
+            <xpath expr="//page[@name='general_information']" position="inside">
+                <group name="incomel_campos">
                     <group>
-                        <group>
-                            <field name="incomel_modelo"/>
-                            <field name="incomel_marca"/>
-                            <field name="incomel_generico"/>
-                        </group>
-                        <group>
-                            <field name="incomel_garantia"/>
-                            <field name="incomel_color"/>
-                            <field name="incomel_sale_warehouse" options="{'no_create': True}"/>
-                        </group>
+                        <field name="incomel_modelo"/>
+                        <field name="incomel_marca"/>
+                        <field name="incomel_generico"/>
                     </group>
-                </page>
+                    <group>
+                        <field name="incomel_garantia"/>
+                        <field name="incomel_color"/>
+                        <field name="incomel_sale_warehouse" options="{'no_create': True}"/>
+                    </group>
+                </group>
             </xpath>
         </field>
     </record>

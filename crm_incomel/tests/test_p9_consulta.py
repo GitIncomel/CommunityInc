@@ -28,13 +28,26 @@ class TestP9Consulta(TransactionCase):
         params.set_param('crm_incomel.activar_conexion', 'True')
         params.set_param('crm_incomel.conexion_id', str(cls.conexion.id))
         cls.remoto = {'id': 9, 'name': 'Moto P9', 'barcode': '7509999999999',
-                      'default_code': 'P9', 'list_price': 100.0, 'type': 'product',
+                      'default_code': 'P9', 'list_price': 100.0, 'detailed_type': 'product',
                       'product_tmpl_id': [5, 'Moto P9'],
                       '__incomel__': {'incomel_marca': 'KAYO'}}
 
     def _wizard(self, codigo):
         return self.env['crm.lead.disponibilidad.wizard'].create({
-            'lead_id': self.lead.id, 'modo': 'consulta', 'codigo_consulta': codigo})
+            'lead_id': self.lead.id, 'modo': 'consulta', 'codigo_consulta': codigo,
+            'almacen_id': self.env['stock.warehouse'].search([], limit=1).id})
+
+    def test_p11_faltan_campos(self):
+        wiz = self._wizard('')
+        wiz.almacen_id = False
+        with self.assertRaises(UserError) as cm:
+            wiz.action_buscar_producto()
+        self.assertIn('Almacén', str(cm.exception))
+        self.assertIn('Código de barras', str(cm.exception))
+
+    def test_p11_modo_por_defecto_consulta(self):
+        wiz = self.env['crm.lead.disponibilidad.wizard'].create({'lead_id': self.lead.id})
+        self.assertEqual(wiz.modo, 'consulta')
 
     def test_crea_producto_y_consulta_disponibilidad(self):
         wiz = self._wizard('7509999999999')
@@ -48,7 +61,7 @@ class TestP9Consulta(TransactionCase):
         self.assertEqual(len(prod), 1)
         self.assertEqual(prod.incomel_marca, 'KAYO')
         self.assertEqual(wiz.product_id, prod)
-        self.assertEqual(wiz.modo, 'existente')
+        self.assertEqual(wiz.modo, 'consulta')
         self.assertTrue(wiz.consultado)
 
     def test_reutiliza_producto_local_sin_llamar_al_remoto(self):

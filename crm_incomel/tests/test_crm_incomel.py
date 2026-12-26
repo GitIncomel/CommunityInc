@@ -661,7 +661,8 @@ class TestDisponibilidadIncomel(TransactionCase):
         self.assertEqual(wiz.almacen_id, self.wh1)
         self.assertEqual(self.lead.almacen_id, self.wh2)
         arch = self.env.ref('crm_incomel.crm_lead_disponibilidad_wizard_form').arch_db
-        self.assertIn('name="almacen_id" widget="radio"', arch)
+        self.assertIn('name="almacen_id"', arch)
+        self.assertIn('required="1"', arch)
 
     def test_p4_wizard_quitar_almacen(self):
         self.lead.almacen_id = self.wh2

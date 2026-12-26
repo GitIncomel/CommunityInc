@@ -19,7 +19,7 @@ class DisponibilidadWizard(models.TransientModel):
     company_id = fields.Many2one(related='lead_id.company_id')
     modo = fields.Selection(
         [('existente', 'Producto existente'), ('consulta', 'Consulta de producto')],
-        string='Tipo de producto', default='existente', required=True)
+        string='Tipo de producto', default='consulta', required=True)
     codigo_consulta = fields.Char(
         string='Código de barras a consultar',
         help='Se busca en Incomel; si el producto no existe aquí, se crea con su información.')
@@ -83,15 +83,22 @@ class DisponibilidadWizard(models.TransientModel):
         """«Consulta de producto»: trae (o reutiliza) el producto por código de barras y sigue
         igual que con un producto existente: consulta la disponibilidad."""
         self.ensure_one()
+        faltan = []
+        if not self.almacen_id:
+            faltan.append('Almacén')
+        if not (self.codigo_consulta or '').strip():
+            faltan.append('Código de barras a consultar')
+        if faltan:
+            raise UserError('Faltan campos por llenar: %s. Complételos y vuelva a presionar '
+                            '«Buscar producto y consultar disponibilidad».' % ', '.join(faltan))
         conexion = self.lead_id._conexion_incomel()  # errores claros: sin conexión / desactivada
         producto, avisos = self.env['conexion.incomel.importador'].importar_producto(
             conexion, self.codigo_consulta)
         nota = ('Producto «%s» listo. ' % producto.display_name)
         if avisos:
             nota += 'Campos sin relacionar: %s.' % '; '.join(avisos)
-        # Desde aquí es como un producto existente (el producto ya queda guardado).
-        self.write({'modo': 'existente', 'product_id': producto.id, 'codigo_consulta': False,
-                    'consultado': False, 'aviso': nota})
+        # El tipo sigue en «consulta»; el producto queda guardado y se consulta su disponibilidad.
+        self.write({'product_id': producto.id, 'consultado': False, 'aviso': nota})
         try:
             with self.env.cr.savepoint():
                 return self.action_consultar_disponibilidad()
