@@ -182,6 +182,11 @@ class DescargaIncomel(models.Model):
                 continue
             if modelo._name == 'res.partner' and nombre == 'parent_id':
                 continue  # la empresa del contacto se asigna en una segunda pasada (sin ciclos)
+            if modelo._name == 'res.partner' and nombre == 'lang':
+                codigo = self._idioma_local(valor, avisos)
+                if codigo:
+                    vals['lang'] = codigo
+                continue
             # Los campos heredados de la plantilla (product.product: nombre, precio, categoría,
             # UdM, campos de Incomel) no son almacenados ni «normales» pero SÍ se pueden escribir.
             heredado = bool(getattr(campo, 'inherited', False))
@@ -221,6 +226,35 @@ class DescargaIncomel(models.Model):
             vals[nombre] = valor
         vals.update(self._valores_mapeados(modelo, registro, avisos))
         return vals
+
+    def _idioma_local(self, codigo, avisos):
+        """Idioma local para el código remoto («es_GT»): el mismo si está activo aquí; si no, el
+        español activo más cercano. Nunca se deja en inglés un contacto que en el remoto está en
+        español. Con el parámetro `conexion_incomel.activar_idiomas` = 1 se activa el idioma si
+        existe pero está desactivado (carga sus traducciones; por defecto no se hace)."""
+        codigo = (codigo or '').strip() if isinstance(codigo, str) else ''
+        if not codigo:
+            return False
+        Lang = self.env['res.lang'].with_context(active_test=False)
+        activos = set(Lang.search([('active', '=', True)]).mapped('code'))
+        if codigo in activos:
+            return codigo
+        param = self.env['ir.config_parameter'].sudo().get_param('conexion_incomel.activar_idiomas')
+        if param and param.strip().lower() in ('1', 'true', 'si', 'sí') and \
+                Lang.search([('code', '=', codigo), ('active', '=', False)], limit=1):
+            try:
+                with self.env.cr.savepoint():
+                    Lang._activate_lang(codigo)
+                return codigo
+            except Exception as exc:  # noqa: BLE001
+                _logger.info('No se pudo activar el idioma %s: %s', codigo, type(exc).__name__)
+        local = mapeo.idioma_local_para(codigo, activos)
+        if local:
+            avisos.add('Idioma «%s» no está activo aquí; se usó «%s» (active el idioma para '
+                       'conservar el original)' % (codigo, local))
+            return local
+        avisos.add('Idioma «%s»: no hay un idioma equivalente activo, se omitió' % codigo)
+        return False
 
     def _categoria_por_ruta(self, ruta):
         """Categoría de producto por nombre completo («A / B / C»); crea las que falten."""
@@ -370,15 +404,28 @@ class DescargaIncomel(models.Model):
                 return candidato
         raise UserError('No se pudo asignar un código libre al almacén «%s».' % codigo)
 
-    def _buscar_existente(self, modelo, registro):
-        """Registro local que coincide con el remoto según CLAVES_COINCIDENCIA, o vacío.
+    def _clave_remota(self, modelo, id_remoto):
+        """Clave «servidor#base#id» del registro remoto (solo modelos de MODELOS_CLAVE_REMOTA)."""
+        if modelo._name not in mapeo.MODELOS_CLAVE_REMOTA or mapeo.CAMPO_CLAVE_REMOTA not in modelo._fields:
+            return False
+        return mapeo.clave_remota(self.conexion_id.url, self.conexion_id.db_name, id_remoto)
 
-        Busca también entre archivados. Si hay varios, se usa el de menor id.
+    def _buscar_existente(self, modelo, registro, locales=None):
+        """Registro local que coincide con el remoto, o vacío.
+
+        Primero por la clave remota (id del registro en el origen), después según
+        CLAVES_COINCIDENCIA. Busca también entre archivados. Si hay varios, el de menor id.
         """
+        clave = self._clave_remota(modelo, registro.get('id'))
+        if clave:
+            encontrado = modelo.with_context(active_test=False).search(
+                [(mapeo.CAMPO_CLAVE_REMOTA, '=', clave)], order='id', limit=1)
+            if encontrado:
+                return encontrado
         if modelo._name == 'stock.warehouse':
             return self._buscar_almacen(modelo, registro)
         if modelo._name == 'res.partner':
-            return self._buscar_contacto(modelo, registro)
+            return self._buscar_contacto(modelo, registro, locales)
         for campo in CLAVES_COINCIDENCIA.get(modelo._name, ()):
             valor = registro.get(campo)
             if isinstance(valor, str):
@@ -391,7 +438,7 @@ class DescargaIncomel(models.Model):
                 return encontrado
         return modelo.browse()
 
-    def _buscar_contacto(self, modelo, registro):
+    def _buscar_contacto(self, modelo, registro, locales=None):
         """Contacto local que corresponde al remoto, sin mezclar empresa y contactos.
 
         - Sin empresa en el remoto: se busca por identificación fiscal entre los contactos que
@@ -410,7 +457,7 @@ class DescargaIncomel(models.Model):
                                    order='id', limit=1)
         nombre = (registro.get('name') or '').strip()
         if not nombre:
-            return modelo.browse()
+            return self._buscar_hijo_sin_nombre(modelo, registro, locales or {})
         dominio = [('name', '=', nombre), ('parent_id', '!=', False)]
         correo = (registro.get('email') or '').strip()
         if correo:
@@ -420,6 +467,46 @@ class DescargaIncomel(models.Model):
             dominio += ['|', ('parent_id.complete_name', '=', nombre_padre),
                         ('parent_id.name', '=', nombre_padre)]
         return Contacto.search(dominio, order='id', limit=1)
+
+    def _padre_para_coincidencia(self, modelo, valor, locales):
+        """Empresa local de un contacto hijo remoto, para compararlo (primera pasada): la ya
+        cargada en esta carga, luego por clave remota y por último por nombre."""
+        if not isinstance(valor, (list, tuple)) or not valor:
+            return modelo.browse()
+        if locales.get(valor[0]):
+            return locales[valor[0]]
+        Contacto = modelo.with_context(active_test=False)
+        clave = self._clave_remota(modelo, valor[0])
+        if clave:
+            res = Contacto.search([(mapeo.CAMPO_CLAVE_REMOTA, '=', clave)], order='id', limit=1)
+            if res:
+                return res
+        nombre = ((valor[1] if len(valor) > 1 else '') or '').strip()
+        if not nombre:
+            return modelo.browse()
+        base = ['|', ('complete_name', '=', nombre), ('name', '=', nombre)]
+        return (Contacto.search(base + [('parent_id', '=', False)], order='id', limit=1)
+                or Contacto.search(base, order='id', limit=1))
+
+    def _buscar_hijo_sin_nombre(self, modelo, registro, locales):
+        """Contacto hijo sin nombre propio (p. ej. dirección «Otra»): no se puede buscar por
+        nombre; se compara (empresa, tipo, nombre, calle, ciudad, correo, teléfono) con los
+        vacíos tratados como iguales entre sí. Si el remoto no trae ningún dato propio, no se
+        asocia a ningún contacto (se crea)."""
+        propios = [c for c in mapeo.CAMPOS_CLAVE_HIJO if c != 'name'
+                   and isinstance(registro.get(c), str) and registro[c].strip()]
+        if not propios:
+            return modelo.browse()
+        padre = self._padre_para_coincidencia(modelo, registro.get('parent_id'), locales)
+        dominio = [('parent_id', '=', padre.id or False),
+                   ('type', '=', registro.get('type') or 'contact')]
+        for campo in mapeo.CAMPOS_CLAVE_HIJO:
+            if campo not in modelo._fields:
+                continue
+            valor = registro.get(campo)
+            valor = valor.strip() if isinstance(valor, str) else valor
+            dominio.append((campo, '=', valor or False))
+        return modelo.with_context(active_test=False).search(dominio, order='id', limit=1)
 
     @staticmethod
     def _crea_ciclo(hijo, padre):
@@ -520,11 +607,17 @@ class DescargaIncomel(models.Model):
         es_contacto = modelo._name == 'res.partner'
         locales = {}      # id remoto -> registro local (para la segunda pasada de empresas)
         pendientes = []   # (contacto local, registro remoto)
+        if es_contacto:
+            # Primero los contactos sin empresa: así los hijos encuentran a su empresa ya cargada.
+            registros = sorted(registros, key=lambda r: bool(r.get('parent_id')))
         try:
             with self.env.cr.savepoint():
                 for registro in registros:
                     vals = self._preparar_valores(registro, modelo, avisos)
-                    existente = self._buscar_existente(modelo, registro)
+                    existente = self._buscar_existente(modelo, registro, locales)
+                    clave = self._clave_remota(modelo, registro.get('id'))
+                    if clave and (not existente or not existente[mapeo.CAMPO_CLAVE_REMOTA]):
+                        vals[mapeo.CAMPO_CLAVE_REMOTA] = clave
                     if modelo._name == 'stock.warehouse':
                         self._ajustar_almacen(modelo, registro, vals, existente)
                     if existente:

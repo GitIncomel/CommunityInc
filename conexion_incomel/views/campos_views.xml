@@ -28,6 +28,10 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
+            <!-- «No. Celular» justo debajo del teléfono -->
+            <xpath expr="(//field[@name='phone'])[1]" position="after">
+                <field name="incomel_celular"/>
+            </xpath>
             <!-- Los campos de Incomel van arriba, encima de las pestañas, después de los datos principales -->
             <xpath expr="//notebook" position="before">
                 <group name="incomel_campos">
@@ -42,6 +46,7 @@
                         <field name="incomel_fecha_nacimiento"/>
                         <field name="incomel_tipo_contacto"/>
                         <field name="incomel_tipo_cliente"/>
+                        <field name="incomel_clave_remota" groups="base.group_no_one"/>
                     </group>
                 </group>
             </xpath>

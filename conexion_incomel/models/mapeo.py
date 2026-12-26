@@ -51,10 +51,29 @@ MAPEO_CONTACTO = (
     ('incomel_pequeno_contribuyente', ('PEQUENO CONTRIBUYENTE',),
      ('pequenio_contribuyente', 'x_studio_pequeno_contribuyente', 'x_studio_pequeno_contribuyente_1',
       'x_pequeno_contribuyente'), ('boolean',)),
+    # «No. Celular»: en el remoto puede ser un campo propio o el estándar «mobile» (ver
+    # FALLBACK_REMOTO). Primero se buscan nombres propios y la etiqueta visible.
+    ('incomel_celular', ('NO. CELULAR', 'NO CELULAR', 'NUMERO CELULAR', 'NUMERO DE CELULAR', 'CELULAR'),
+     ('x_studio_no_celular', 'x_no_celular', 'x_studio_celular', 'x_celular',
+      'x_studio_numero_celular'), ('char',)),
     # Lista de precios: campo estándar de Odoo; se enlaza por nombre (ver descarga.py).
     ('property_product_pricelist', ('LISTA DE PRECIOS',),
      ('property_product_pricelist',), ('many2one',)),
 )
+
+# Si ningún nombre/etiqueta coincide, se usa este campo remoto estándar (si existe y es del tipo).
+FALLBACK_REMOTO = {'incomel_celular': 'mobile'}
+
+# Campos de res.partner que siempre se leen de forma explícita (además de los almacenados).
+CAMPOS_CONTACTO_EXPLICITOS = ('lang', 'mobile', 'phone', 'type', 'parent_id')
+
+# Clave remota guardada en el registro local para no duplicar al volver a cargar.
+CAMPO_CLAVE_REMOTA = 'incomel_clave_remota'
+MODELOS_CLAVE_REMOTA = ('res.partner', 'product.template')
+
+# Campos de res.partner cuyo vacío remoto identifica a un contacto hijo sin nombre propio.
+CAMPOS_CLAVE_HIJO = ('name', 'street', 'city', 'email', 'phone')
+IDIOMAS_ES_ORDEN = ('es_419', 'es_ES', 'es_MX', 'es_CO', 'es_AR')
 
 # Campos de la plantilla del producto que se leen siempre de forma explícita (además de todos los
 # almacenados). En product.product casi todos son heredados de la plantilla y NO son almacenados,
@@ -130,3 +149,32 @@ def elegir_idioma(codigos_activos, configurado, alternos):
         if codigo in codigos_activos:
             return codigo
     return ''
+
+
+def idioma_local_para(codigo, activos):
+    """Idioma local para el código remoto `codigo`. `activos`: códigos activos aquí.
+
+    Mismo código si está activo; si es español, el español activo más cercano (es_419, es_ES,
+    ...); si no hay equivalente devuelve '' (no se cambia el idioma del contacto).
+    """
+    codigo = (codigo or '').strip()
+    if not codigo:
+        return ''
+    activos = set(activos or ())
+    if codigo in activos:
+        return codigo
+    if codigo.lower().startswith('es'):
+        for alterno in IDIOMAS_ES_ORDEN:
+            if alterno in activos:
+                return alterno
+        for alterno in sorted(activos):
+            if alterno.lower().startswith('es'):
+                return alterno
+    return ''
+
+
+def clave_remota(url, db, id_remoto):
+    """Clave única «servidor#base#id» de un registro remoto, o False si no hay id."""
+    if id_remoto in (None, False, ''):
+        return False
+    return '%s#%s#%s' % ((url or '').strip().rstrip('/').lower(), (db or '').strip(), id_remoto)

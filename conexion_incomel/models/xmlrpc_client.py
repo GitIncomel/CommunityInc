@@ -100,11 +100,17 @@ class ConexionRemota:
         for local, etiquetas, candidatos, tipos in mapeo.MAPEOS.get(model, ()):
             nombre = mapeo.resolver_campo(
                 info, (configurados or {}).get(local, ''), candidatos, etiquetas, tipos)
+            if not nombre:
+                alterno = mapeo.FALLBACK_REMOTO.get(local)
+                if alterno in info and info[alterno].get('type') in (tipos or (info[alterno].get('type'),)):
+                    nombre = alterno
             if nombre:
                 resueltos[local] = nombre
                 if nombre not in campos:
                     campos.append(nombre)   # p. ej. la lista de precios no es almacenada
         explicitos = list(mapeo.CAMPOS_PLANTILLA_PRODUCTO) if model == 'product.template' else []
+        if model == 'res.partner':
+            explicitos += list(mapeo.CAMPOS_CONTACTO_EXPLICITOS)   # idioma, tipo, empresa...
         for nombre in explicitos + list(extras or ()):
             if nombre in info and nombre not in campos and \
                     info[nombre].get('type') not in ('binary', 'one2many'):
