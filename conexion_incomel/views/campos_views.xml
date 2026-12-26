@@ -28,23 +28,22 @@
         <field name="model">res.partner</field>
         <field name="inherit_id" ref="base.view_partner_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//notebook" position="inside">
-                <page string="Incomel" name="incomel">
+            <!-- Los campos de Incomel van arriba, encima de las pestañas, después de los datos principales -->
+            <xpath expr="//notebook" position="before">
+                <group name="incomel_campos">
                     <group>
-                        <group>
-                            <field name="incomel_dpi"/>
-                            <field name="incomel_pasaporte"/>
-                            <field name="incomel_registro_fiscal"/>
-                            <field name="incomel_pequeno_contribuyente"/>
-                        </group>
-                        <group>
-                            <field name="incomel_genero"/>
-                            <field name="incomel_fecha_nacimiento"/>
-                            <field name="incomel_tipo_contacto"/>
-                            <field name="incomel_tipo_cliente"/>
-                        </group>
+                        <field name="incomel_dpi"/>
+                        <field name="incomel_pasaporte"/>
+                        <field name="incomel_registro_fiscal"/>
+                        <field name="incomel_pequeno_contribuyente"/>
                     </group>
-                </page>
+                    <group>
+                        <field name="incomel_genero"/>
+                        <field name="incomel_fecha_nacimiento"/>
+                        <field name="incomel_tipo_contacto"/>
+                        <field name="incomel_tipo_cliente"/>
+                    </group>
+                </group>
             </xpath>
         </field>
     </record>

@@ -30,6 +30,9 @@
                     <button name="action_descargar" type="object" string="Volver a obtener información"
                             invisible="state != 'obtenido'"
                             confirm="Se reemplazará el archivo de resultado actual con una nueva descarga. ¿Continuar?"/>
+                    <button name="action_reconsultar" type="object" string="Volver a consultar datos"
+                            invisible="state != 'cargado'"
+                            confirm="El registro volverá a Borrador y se descargará de nuevo la información, reemplazando el archivo de resultado actual. ¿Continuar?"/>
                     <button name="action_cargar" type="object" string="Cargar información"
                             class="btn-primary"
                             invisible="state != 'obtenido'"

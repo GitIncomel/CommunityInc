@@ -30,7 +30,11 @@
                 </group>
                 <group name="almacen">
                     <field name="almacen_id" options="{'no_create': True, 'no_open': True}"
-                           required="1"/>
+                           required="1" readonly="almacen_bloqueado"/>
+                    <field name="almacen_bloqueado" invisible="1"/>
+                    <div class="text-muted" colspan="2" invisible="not almacen_bloqueado">
+                        El almacén queda fijo en toda la oportunidad (ya tiene productos o un almacén definido).
+                    </div>
                     <field name="disponible_almacen"
                            invisible="not consultado or not almacen_id"/>
                     <button name="action_quitar_almacen" type="object" class="btn-link"

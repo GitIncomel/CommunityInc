@@ -139,6 +139,15 @@ class DescargaIncomel(models.Model):
         self._descargar()
         return True
 
+    def action_reconsultar(self):
+        """Desde «Datos cargados»: vuelve a Borrador y ejecuta de nuevo la obtención de datos."""
+        self.ensure_one()
+        if self.state != 'cargado':
+            raise UserError('Solo se puede volver a consultar desde el estado Datos cargados.')
+        self.write({'state': 'borrador'})
+        self.action_descargar()
+        return True
+
     # --------------------------------------------------------------------- carga
     @api.model
     def _adaptar_version(self, modelo_nombre, registro):
@@ -171,6 +180,8 @@ class DescargaIncomel(models.Model):
             campo = campos.get(nombre)
             if nombre in CAMPOS_IGNORADOS or campo is None:
                 continue
+            if modelo._name == 'res.partner' and nombre == 'parent_id':
+                continue  # la empresa del contacto se asigna en una segunda pasada (sin ciclos)
             # Los campos heredados de la plantilla (product.product: nombre, precio, categoría,
             # UdM, campos de Incomel) no son almacenados ni «normales» pero SÍ se pueden escribir.
             heredado = bool(getattr(campo, 'inherited', False))
@@ -366,6 +377,8 @@ class DescargaIncomel(models.Model):
         """
         if modelo._name == 'stock.warehouse':
             return self._buscar_almacen(modelo, registro)
+        if modelo._name == 'res.partner':
+            return self._buscar_contacto(modelo, registro)
         for campo in CLAVES_COINCIDENCIA.get(modelo._name, ()):
             valor = registro.get(campo)
             if isinstance(valor, str):
@@ -377,6 +390,83 @@ class DescargaIncomel(models.Model):
             if encontrado:
                 return encontrado
         return modelo.browse()
+
+    def _buscar_contacto(self, modelo, registro):
+        """Contacto local que corresponde al remoto, sin mezclar empresa y contactos.
+
+        - Sin empresa en el remoto: se busca por identificación fiscal entre los contactos que
+          tampoco tienen empresa aquí.
+        - Con empresa (contacto hijo): NUNCA por identificación fiscal (los hijos heredan la de
+          la empresa y se confundirían con ella). Se busca por nombre (y correo si lo trae)
+          entre los contactos que ya tienen empresa, con la misma empresa si se puede saber.
+        """
+        Contacto = modelo.with_context(active_test=False)
+        padre = registro.get('parent_id')
+        if not padre:
+            vat = (registro.get('vat') or '').strip()
+            if not vat or 'vat' not in modelo._fields:
+                return modelo.browse()
+            return Contacto.search([('vat', '=', vat), ('parent_id', '=', False)],
+                                   order='id', limit=1)
+        nombre = (registro.get('name') or '').strip()
+        if not nombre:
+            return modelo.browse()
+        dominio = [('name', '=', nombre), ('parent_id', '!=', False)]
+        correo = (registro.get('email') or '').strip()
+        if correo:
+            dominio.append(('email', '=', correo))
+        nombre_padre = padre[1] if isinstance(padre, (list, tuple)) and len(padre) > 1 else None
+        if nombre_padre:
+            dominio += ['|', ('parent_id.complete_name', '=', nombre_padre),
+                        ('parent_id.name', '=', nombre_padre)]
+        return Contacto.search(dominio, order='id', limit=1)
+
+    @staticmethod
+    def _crea_ciclo(hijo, padre):
+        """True si asignar `padre` como empresa de `hijo` crea (o ya hay) una jerarquía circular."""
+        visto = set()
+        actual = padre
+        while actual:
+            if actual == hijo or actual.id in visto:
+                return True
+            visto.add(actual.id)
+            actual = actual.parent_id
+        return False
+
+    def _buscar_padre(self, modelo, valor, locales, hijo):
+        """Empresa local del contacto `hijo` (segunda pasada): primero la que se descargó en
+        esta misma carga (por id remoto), luego por nombre entre los contactos sin empresa y
+        por último entre cualquiera. Nunca devuelve al propio contacto."""
+        if not isinstance(valor, (list, tuple)) or not valor:
+            return modelo.browse()
+        local = locales.get(valor[0])
+        if local and local != hijo:
+            return local
+        nombre = (valor[1] if len(valor) > 1 else '') or ''
+        nombre = nombre.strip()
+        if not nombre:
+            return modelo.browse()
+        Contacto = modelo.with_context(active_test=False)
+        base = [('id', '!=', hijo.id), '|', ('complete_name', '=', nombre), ('name', '=', nombre)]
+        return (Contacto.search(base + [('parent_id', '=', False)], order='id', limit=1)
+                or Contacto.search(base, order='id', limit=1))
+
+    def _asignar_padres(self, modelo, pendientes, locales, avisos):
+        """Segunda pasada: empresa de cada contacto, ya con todos creados. Si la empresa
+        crearía un ciclo (o fuera el propio contacto) no se asigna y se deja un aviso."""
+        for hijo, registro in pendientes:
+            valor = registro.get('parent_id')
+            if not valor:
+                continue
+            padre = self._buscar_padre(modelo, valor, locales, hijo)
+            nombre_padre = valor[1] if len(valor) > 1 else valor[0]
+            if not padre:
+                avisos.add('Contacto «%s»: no se encontró su empresa «%s»' % (hijo.name, nombre_padre))
+            elif self._crea_ciclo(hijo, padre):
+                avisos.add('Contacto «%s»: no se asignó la empresa «%s» porque crearía una '
+                           'jerarquía circular' % (hijo.name, padre.display_name))
+            elif hijo.parent_id != padre:
+                hijo.write({'parent_id': padre.id})
 
     def _ajustar_almacen(self, modelo, registro, vals, existente):
         """Evita errores de stock.warehouse (nombre y código únicos por compañía, archivado).
@@ -427,6 +517,9 @@ class DescargaIncomel(models.Model):
         modelo = self.env[self.model_id.model]
         avisos = set()
         creados = actualizados = 0
+        es_contacto = modelo._name == 'res.partner'
+        locales = {}      # id remoto -> registro local (para la segunda pasada de empresas)
+        pendientes = []   # (contacto local, registro remoto)
         try:
             with self.env.cr.savepoint():
                 for registro in registros:
@@ -442,8 +535,13 @@ class DescargaIncomel(models.Model):
                     else:
                         local = modelo.create(vals)
                         creados += 1
-                    if modelo._name == 'res.partner':
+                    if es_contacto:
                         self._asignar_lista_precios(local, registro, avisos)
+                        if registro.get('id') is not None:
+                            locales[registro['id']] = local
+                        pendientes.append((local, registro))
+                if es_contacto:
+                    self._asignar_padres(modelo, pendientes, locales, avisos)
         except Exception as exc:  # noqa: BLE001
             raise UserError('No se pudo cargar la información; no se creó ni se actualizó ningún registro. %s' % exc)
         self.state = 'cargado'
@@ -458,6 +556,8 @@ class DescargaIncomel(models.Model):
         if avisos:
             mensaje += ' Campos sin relacionar: %s.' % '; '.join(sorted(avisos))
         _logger.info('Carga INCOMEL %s: %s', self.id, mensaje)
+        self.resultado_resumen = ((self.resultado_resumen or '').split(' Carga:')[0]
+                                  + ' Carga: ' + mensaje)[:1000]
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',

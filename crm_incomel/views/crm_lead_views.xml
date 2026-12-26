@@ -31,7 +31,7 @@
                         <field name="pricelist_id" options="{'no_create': True}"
                                readonly="remote_order_id or estado_venta == 'confirmado' or line_ids"/>
                         <field name="almacen_id" options="{'no_create': True}"
-                               readonly="remote_order_id or estado_venta == 'confirmado'"/>
+                               readonly="remote_order_id or estado_venta == 'confirmado' or line_ids"/>
                         <field name="netfinance_auth" invisible="not es_lista_credito"
                                readonly="remote_order_id or estado_venta == 'confirmado'"/>
                     </group>
@@ -63,7 +63,8 @@
                             <field name="product_uom_qty"/>
                             <field name="product_uom_id" groups="uom.group_uom" options="{'no_open': True}"/>
                             <field name="disponible" optional="show"/>
-                            <field name="warehouse_id" options="{'no_create': True}" optional="show"/>
+                            <field name="warehouse_id" options="{'no_create': True}" optional="show"
+                                   readonly="parent.almacen_id"/>
                             <field name="price_unit"/>
                             <field name="discount" string="Desc. %" optional="show"/>
                             <field name="tax_ids" widget="many2many_tags" options="{'no_create': True}"
@@ -89,7 +90,7 @@
                             <field name="product_uom_qty"/>
                             <field name="product_uom_id" groups="uom.group_uom" options="{'no_open': True}"/>
                             <field name="disponible"/>
-                            <field name="warehouse_id" options="{'no_create': True}"/>
+                            <field name="warehouse_id" options="{'no_create': True}" readonly="1"/>
                             <field name="price_unit"/>
                             <field name="discount" string="Desc. %" optional="show"/>
                             <field name="tax_ids" widget="many2many_tags" options="{'no_create': True}"

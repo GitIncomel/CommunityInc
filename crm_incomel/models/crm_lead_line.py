@@ -111,6 +111,13 @@ class CrmLeadLine(models.Model):
         return not self.env.context.get('incomel_forzar') and any(
             l.lead_id.estado_venta == 'confirmado' for l in self)
 
+    def _incomel_validar_almacen(self, lead, almacen_id):
+        """El almacén de la línea es el de la oportunidad (como la lista de precios)."""
+        if lead.almacen_id and almacen_id and almacen_id != lead.almacen_id.id:
+            raise UserError(
+                'La oportunidad %s tiene el almacén fijo en «%s»: no se pueden agregar ni '
+                'mover productos a otro almacén.' % (lead.display_name, lead.almacen_id.display_name))
+
     @api.model_create_multi
     def create(self, vals_list):
         if not self.env.context.get('incomel_forzar'):
@@ -119,12 +126,29 @@ class CrmLeadLine(models.Model):
             if any(l.estado_venta == 'confirmado' for l in leads):
                 raise UserError('La venta ya está Confirmada en Incomel: las líneas enviadas '
                                 'no se pueden modificar.')
+        Lead = self.env['crm.lead']
+        for vals in vals_list:
+            lead = Lead.browse(vals.get('lead_id'))
+            if not lead:
+                continue
+            if lead.almacen_id:
+                self._incomel_validar_almacen(lead, vals.get('warehouse_id'))
+                vals['warehouse_id'] = lead.almacen_id.id
+            elif vals.get('warehouse_id'):
+                # Primera línea con almacén: queda fijo en toda la oportunidad.
+                lead.with_context(incomel_forzar=True).write({'almacen_id': vals['warehouse_id']})
         return super().create(vals_list)
 
     def write(self, vals):
         if self._incomel_bloqueada():
             raise UserError('La venta ya está Confirmada en Incomel: las líneas enviadas '
                             'no se pueden modificar.')
+        if 'warehouse_id' in vals and not self.env.context.get('incomel_forzar'):
+            for linea in self:
+                if linea.lead_id.almacen_id:
+                    self._incomel_validar_almacen(linea.lead_id, vals['warehouse_id'] or False)
+                    if not vals['warehouse_id']:
+                        vals = dict(vals, warehouse_id=linea.lead_id.almacen_id.id)
         return super().write(vals)
 
     def unlink(self):

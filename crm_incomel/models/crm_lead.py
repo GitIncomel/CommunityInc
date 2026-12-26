@@ -105,6 +105,14 @@ class CrmLead(models.Model):
                 raise UserError(
                     'La venta ya está Confirmada en Incomel: los datos enviados no se pueden '
                     'modificar (oportunidad %s).' % ', '.join(bloqueadas.mapped('display_name')))
+        if 'almacen_id' in vals and not self.env.context.get('incomel_forzar'):
+            nuevo = vals['almacen_id'] or False
+            for lead in self.filtered(lambda l: l.line_ids and l.almacen_id):
+                if nuevo != lead.almacen_id.id:
+                    raise UserError(
+                        'La oportunidad %s ya tiene productos: el almacén queda fijo en «%s» '
+                        'y no se puede cambiar. Para usar otro almacén, elimine primero todas '
+                        'las líneas.' % (lead.display_name, lead.almacen_id.display_name))
         return super().write(vals)
 
     @api.model_create_multi

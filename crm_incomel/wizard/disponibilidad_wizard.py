@@ -16,6 +16,9 @@ class DisponibilidadWizard(models.TransientModel):
         domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",
         help='Se toma de la oportunidad si está definido. Si se elige uno, solo se muestran '
              'las existencias de ese almacén.')
+    almacen_bloqueado = fields.Boolean(
+        compute='_compute_almacen_bloqueado',
+        help='Verdadero si la oportunidad ya tiene un almacén fijo: no se puede elegir otro.')
     company_id = fields.Many2one(related='lead_id.company_id')
     modo = fields.Selection(
         [('existente', 'Producto existente'), ('consulta', 'Consulta de producto')],
@@ -40,11 +43,26 @@ class DisponibilidadWizard(models.TransientModel):
         'crm.lead.disponibilidad.wizard.line', string='Almacén elegido',
         domain="[('wizard_id', '=', id)]")
 
-    @api.depends('lead_id')
+    @api.depends('lead_id', 'lead_id.almacen_id')
     def _compute_almacen_id(self):
         for wiz in self:
-            if not wiz.almacen_id:
+            if wiz.lead_id.almacen_id:
+                # Almacén fijo de la oportunidad (ya tiene líneas o se definió antes).
                 wiz.almacen_id = wiz.lead_id.almacen_id
+            elif not wiz.almacen_id:
+                wiz.almacen_id = wiz.lead_id.almacen_id
+
+    @api.depends('lead_id.almacen_id')
+    def _compute_almacen_bloqueado(self):
+        for wiz in self:
+            wiz.almacen_bloqueado = bool(wiz.lead_id.almacen_id)
+
+    def _validar_almacen_oportunidad(self):
+        fijo = self.lead_id.almacen_id
+        if fijo and self.almacen_id != fijo:
+            raise UserError(
+                'La oportunidad tiene el almacén fijo en «%s»; no se puede usar otro almacén.'
+                % fijo.display_name)
 
     @api.depends('consultado', 'almacen_id', 'resultado_ids.disponible',
                  'resultado_ids.warehouse_id')
@@ -56,6 +74,8 @@ class DisponibilidadWizard(models.TransientModel):
     def action_quitar_almacen(self):
         """El radio no permite vaciar la selección: este botón vuelve a «todos los almacenes»."""
         self.ensure_one()
+        if self.lead_id.almacen_id:
+            raise UserError('El almacén de la oportunidad está fijo; no se puede quitar.')
         self.almacen_id = False
         self._onchange_limpiar_resultado()
         return self._reabrir()
@@ -83,6 +103,7 @@ class DisponibilidadWizard(models.TransientModel):
         """«Consulta de producto»: trae (o reutiliza) el producto por código de barras y sigue
         igual que con un producto existente: consulta la disponibilidad."""
         self.ensure_one()
+        self._validar_almacen_oportunidad()
         faltan = []
         if not self.almacen_id:
             faltan.append('Almacén')
@@ -108,6 +129,7 @@ class DisponibilidadWizard(models.TransientModel):
 
     def action_consultar_disponibilidad(self):
         self.ensure_one()
+        self._validar_almacen_oportunidad()
         if not self.product_id:
             raise UserError('Seleccione el producto.')
         if not self.product_id.barcode:
@@ -155,6 +177,7 @@ class DisponibilidadWizard(models.TransientModel):
 
     def action_agregar_linea(self):
         self.ensure_one()
+        self._validar_almacen_oportunidad()
         elegido = self.resultado_elegido_id
         if not self.consultado or not elegido:
             raise UserError('Consulte la disponibilidad y elija el almacén de donde tomar el producto.')
