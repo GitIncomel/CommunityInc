@@ -133,7 +133,15 @@ class CrmLead(models.Model):
                 partner = lead.partner_id.with_company(lead.company_id or self.env.company)
                 lead.pricelist_id = partner.property_product_pricelist
             elif not lead.pricelist_id:
-                lead.pricelist_id = False
+                # Sin contacto: lista predeterminada de la compañía (el campo ya no se edita a mano).
+                lead.pricelist_id = lead._incomel_lista_predeterminada()
+
+    def _incomel_lista_predeterminada(self):
+        """Lista de precios por defecto de la compañía (la primera por secuencia) o vacío."""
+        self.ensure_one()
+        compania = self.company_id or self.env.company
+        return self.env['product.pricelist'].search(
+            [('company_id', 'in', [False, compania.id])], order='sequence, id', limit=1)
 
     @api.depends('line_ids.price_subtotal', 'line_ids.price_total')
     def _compute_amount_lines(self):
@@ -277,14 +285,16 @@ class CrmLead(models.Model):
     def _incomel_get_precio_ubicaciones(self, pricelist, barcode, qty, almacen=None):
         """ÚNICO punto de conexión con la API de Incomel (GET /precio_producto_ubicaciones).
 
-        `almacen`: código del almacén (stock.warehouse.code) o None. Solo se envía a la API,
-        como parámetro `almacen`, siempre que haya uno elegido (el contrato OpenAPI no lo
-        define; la API puede ignorarlo, por eso el asistente también filtra del lado de Odoo).
+        `almacen`: código del almacén de referencia. Desde 19.0.1.8.3 NO se envía a la API:
+        el almacén elegido es solo la referencia/predeterminado y la consulta siempre trae todas
+        las ubicaciones con existencias (el contrato OpenAPI no define ese parámetro). El
+        argumento se conserva por compatibilidad y se ignora.
 
         Salida:
             {'price': float,
              'ubicaciones': [{'almacen_codigo': str, 'almacen_nombre': str,
-                              'disponible': float, 'precio': float, 'chasis': str}, ...]}
+                              'disponible': float, 'precio': float, 'chasis': str,
+                              'chasis_lista': [str, ...]}, ...]}
         """
         url, usuario, clave = self._incomel_api_config()
         params = {
@@ -292,8 +302,6 @@ class CrmLead(models.Model):
             'codigo_barras': barcode,
             'cantidad': qty,
         }
-        if almacen:
-            params['almacen'] = almacen
         resp = None
         for intento in (1, 2):
             token = self._incomel_api_token(url, usuario, clave, forzar=intento == 2)
@@ -331,6 +339,7 @@ class CrmLead(models.Model):
                 'precio': fila.get('precio') if fila.get('precio') is not None else precio_general,
                 # La API manda «numeros_chasis» (lista) solo para ciertos productos.
                 'chasis': ', '.join(str(c) for c in (fila.get('numeros_chasis') or []) if c),
+                'chasis_lista': [str(c) for c in (fila.get('numeros_chasis') or []) if c],
             } for fila in datos.get('result') or []],
         }
 

@@ -28,8 +28,10 @@
             <xpath expr="//div[hasclass('oe_title')]" position="after">
                 <group name="incomel_precios">
                     <group>
-                        <field name="pricelist_id" options="{'no_create': True}"
-                               readonly="remote_order_id or estado_venta == 'confirmado' or line_ids"/>
+                        <!-- Solo lectura siempre: su valor sale del contacto (o de la lista
+                             predeterminada de la compañía) por código. force_save lo guarda. -->
+                        <field name="pricelist_id" options="{'no_create': True, 'no_open': True}"
+                               readonly="1" force_save="1"/>
                         <field name="almacen_id" options="{'no_create': True}"
                                readonly="remote_order_id or estado_venta == 'confirmado' or line_ids"/>
                         <field name="netfinance_auth" invisible="not es_lista_credito"

@@ -14,8 +14,8 @@ class DisponibilidadWizard(models.TransientModel):
         'stock.warehouse', string='Almacén', compute='_compute_almacen_id', store=True,
         readonly=False,
         domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",
-        help='Se toma de la oportunidad si está definido. Si se elige uno, solo se muestran '
-             'las existencias de ese almacén.')
+        help='Almacén de referencia (predeterminado). No limita la consulta: se muestran todas '
+             'las ubicaciones con existencias y este aparece primero y marcado.')
     almacen_bloqueado = fields.Boolean(
         compute='_compute_almacen_bloqueado',
         help='Verdadero si la oportunidad ya tiene un almacén fijo: no se puede elegir otro.')
@@ -42,6 +42,22 @@ class DisponibilidadWizard(models.TransientModel):
     resultado_elegido_id = fields.Many2one(
         'crm.lead.disponibilidad.wizard.line', string='Almacén elegido',
         domain="[('wizard_id', '=', id)]")
+    chasis_opciones = fields.Integer(compute='_compute_chasis_opciones')
+    chasis_elegido_id = fields.Many2one(
+        'crm.lead.disponibilidad.wizard.chasis', string='Chasis',
+        domain="[('line_id', '=', resultado_elegido_id)]",
+        help='Si el almacén elegido tiene varios chasis, hay que escoger uno de ellos.')
+
+    @api.depends('resultado_elegido_id.chasis_ids')
+    def _compute_chasis_opciones(self):
+        for wiz in self:
+            wiz.chasis_opciones = len(wiz.resultado_elegido_id.chasis_ids)
+
+    @api.onchange('resultado_elegido_id')
+    def _onchange_resultado_elegido_id(self):
+        """Un solo chasis: queda elegido. Varios: en blanco hasta que el usuario escoja."""
+        chasis = self.resultado_elegido_id.chasis_ids
+        self.chasis_elegido_id = chasis if len(chasis) == 1 else False
 
     @api.depends('lead_id', 'lead_id.almacen_id')
     def _compute_almacen_id(self):
@@ -83,6 +99,7 @@ class DisponibilidadWizard(models.TransientModel):
     @api.onchange('product_id', 'quantity', 'almacen_id', 'modo', 'codigo_consulta')
     def _onchange_limpiar_resultado(self):
         self.consultado = False
+        self.chasis_elegido_id = False
         self.aviso = False
         self.price = 0.0
         self.resultado_elegido_id = False
@@ -139,31 +156,36 @@ class DisponibilidadWizard(models.TransientModel):
             raise UserError('La cantidad debe ser mayor que cero.')
         resp = self.lead_id._incomel_get_precio_ubicaciones(
             self.pricelist_id, self.product_id.barcode, self.quantity,
-            self.almacen_id.code or None)
+            self.almacen_id.code or None)   # el almacén es solo referencia: no se envía a la API
         ubicaciones = (resp or {}).get('ubicaciones') or []
         if not ubicaciones:
             raise UserError('Incomel no reportó almacenes con el producto «%s».' % self.product_id.display_name)
         filas = [(u, self._buscar_almacen(u.get('almacen_codigo'), u.get('almacen_nombre')))
                  for u in ubicaciones]
+        # El almacén elegido es solo la referencia: se muestran TODAS las ubicaciones y la
+        # del almacén elegido va primero (el orden es estable para el resto).
         if self.almacen_id:
-            # Filtro del lado de Odoo: la API puede devolver todos los almacenes.
-            filas = [(u, wh) for u, wh in filas if wh == self.almacen_id]
-            if not filas:
-                raise UserError(
-                    'Incomel no reportó existencias del producto «%s» en el almacén «%s».'
-                    % (self.product_id.display_name, self.almacen_id.display_name))
+            filas.sort(key=lambda f: f[1] != self.almacen_id)
         self.resultado_ids.unlink()
-        self.env['crm.lead.disponibilidad.wizard.line'].create([{
-            'wizard_id': self.id,
-            'almacen_codigo': u.get('almacen_codigo') or '',
-            'almacen_nombre': u.get('almacen_nombre') or '',
-            'disponible': u.get('disponible') or 0.0,
-            'precio': u.get('precio') if u.get('precio') is not None else (resp.get('price') or 0.0),
-            'chasis': u.get('chasis') or '',
-            'warehouse_id': wh.id,
-        } for u, wh in filas])
+        Linea = self.env['crm.lead.disponibilidad.wizard.line']
+        creadas = Linea
+        for u, wh in filas:
+            lista = list(u.get('chasis_lista') or [])
+            creadas |= Linea.create({
+                'wizard_id': self.id,
+                'almacen_codigo': u.get('almacen_codigo') or '',
+                'almacen_nombre': u.get('almacen_nombre') or '',
+                'disponible': u.get('disponible') or 0.0,
+                'precio': u.get('precio') if u.get('precio') is not None else (resp.get('price') or 0.0),
+                'chasis': lista[0] if len(lista) == 1 else '',   # varios: la columna va en blanco
+                'warehouse_id': wh.id,
+                'chasis_ids': [(0, 0, {'name': c}) for c in lista],
+            })
+        # Preselecciona la ubicación del almacén de referencia, si tiene existencias.
+        previa = creadas.filtered(lambda r: self.almacen_id and r.warehouse_id == self.almacen_id)[:1]
         self.write({'price': resp.get('price') or 0.0, 'consultado': True,
-                    'resultado_elegido_id': False})
+                    'resultado_elegido_id': previa.id or False,
+                    'chasis_elegido_id': previa.chasis_ids.id if len(previa.chasis_ids) == 1 else False})
         return self._reabrir()
 
     def _reabrir(self):
@@ -186,6 +208,19 @@ class DisponibilidadWizard(models.TransientModel):
                 'No existe en este sistema un almacén que corresponda a «%s» (%s). '
                 'Cree o corrija el almacén (mismo código o mismo nombre que en Incomel).'
                 % (elegido.almacen_nombre or '-', elegido.almacen_codigo or '-'))
+        fijo = self.lead_id.almacen_id
+        if fijo and elegido.warehouse_id != fijo:
+            raise UserError(
+                'Esta oportunidad ya tiene productos del almacén «%s». No se puede agregar una '
+                'línea del almacén «%s»: elija una ubicación de «%s» o quite primero las líneas '
+                'existentes.' % (fijo.display_name, elegido.warehouse_id.display_name,
+                                 fijo.display_name))
+        chasis = elegido.chasis_ids
+        if len(chasis) > 1 and not (self.chasis_elegido_id and self.chasis_elegido_id in chasis):
+            raise UserError('Este almacén tiene varios chasis disponibles. Elija el chasis '
+                            'que desea agregar.')
+        nombre_chasis = (self.chasis_elegido_id.name if len(chasis) > 1 else
+                         (chasis.name if chasis else elegido.chasis)) or False
         self.env['crm.lead.line'].create({
             'lead_id': self.lead_id.id,
             'product_id': self.product_id.id,
@@ -193,7 +228,7 @@ class DisponibilidadWizard(models.TransientModel):
             'price_unit': elegido.precio if elegido.precio else self.price,
             'disponible': elegido.disponible,
             'warehouse_id': elegido.warehouse_id.id,
-            'chasis': elegido.chasis or False,
+            'chasis': nombre_chasis,
         })
         return {'type': 'ir.actions.act_window_close'}
 
@@ -205,7 +240,22 @@ class DisponibilidadWizardLine(models.TransientModel):
     wizard_id = fields.Many2one('crm.lead.disponibilidad.wizard', required=True, ondelete='cascade')
     almacen_codigo = fields.Char(string='Código')
     almacen_nombre = fields.Char(string='Almacén en Incomel')
-    chasis = fields.Char(string='Chasis')
+    chasis = fields.Char(string='Chasis')   # solo con un único chasis; con varios queda en blanco
+    chasis_ids = fields.One2many('crm.lead.disponibilidad.wizard.chasis', 'line_id',
+                                 string='Chasis disponibles')
+    chasis_cantidad = fields.Integer(string='Chasis', compute='_compute_chasis_cantidad')
+    es_referencia = fields.Boolean(string='Almacén de referencia',
+                                   compute='_compute_es_referencia')
+
+    @api.depends('chasis_ids')
+    def _compute_chasis_cantidad(self):
+        for rec in self:
+            rec.chasis_cantidad = len(rec.chasis_ids)
+
+    @api.depends('warehouse_id', 'wizard_id.almacen_id')
+    def _compute_es_referencia(self):
+        for rec in self:
+            rec.es_referencia = bool(rec.warehouse_id and rec.warehouse_id == rec.wizard_id.almacen_id)
     disponible = fields.Float(string='Disponible', digits='Product Unit')
     precio = fields.Float(string='Precio', digits='Product Price')
     warehouse_id = fields.Many2one('stock.warehouse', string='Almacén local')
@@ -215,3 +265,12 @@ class DisponibilidadWizardLine(models.TransientModel):
         for rec in self:
             rec.display_name = '%s (%s) — disponible: %s' % (
                 rec.almacen_nombre or rec.almacen_codigo, rec.almacen_codigo or '-', rec.disponible)
+
+
+class DisponibilidadWizardChasis(models.TransientModel):
+    _name = 'crm.lead.disponibilidad.wizard.chasis'
+    _description = 'Chasis disponible (resultado de la consulta)'
+
+    line_id = fields.Many2one('crm.lead.disponibilidad.wizard.line', required=True,
+                              ondelete='cascade')
+    name = fields.Char(string='Chasis', required=True)

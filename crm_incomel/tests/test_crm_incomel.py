@@ -670,36 +670,23 @@ class TestDisponibilidadIncomel(TransactionCase):
         wiz.action_quitar_almacen()
         self.assertFalse(wiz.almacen_id)
 
-    def test_p4_consulta_envia_el_codigo_del_almacen_al_adaptador(self):
-        self.lead.almacen_id = self.wh1
-        wiz = self._wizard()
-        with patch(ADAPTADOR, return_value=self.respuesta) as mock:
-            wiz.action_consultar_disponibilidad()
-        mock.assert_called_once_with(self.pricelist, '7501234567890', 2.0, 'BN')
-
-    def test_p4_filtra_filas_al_almacen_elegido(self):
+    def test_p4_muestra_todas_las_ubicaciones_con_la_del_almacen_primero(self):
+        # p14: el almacén elegido es solo referencia; ya no filtra.
         self.lead.almacen_id = self.wh2
         wiz = self._wizard()
         with patch(ADAPTADOR, return_value=self.respuesta):
             wiz.action_consultar_disponibilidad()
-        self.assertEqual(wiz.resultado_ids.mapped('warehouse_id'), self.wh2)
-        self.assertEqual(len(wiz.resultado_ids), 1)
+        self.assertEqual(len(wiz.resultado_ids), len(self.respuesta['ubicaciones']))
+        self.assertEqual(wiz.resultado_ids[0].warehouse_id, self.wh2)
+        self.assertEqual(wiz.resultado_elegido_id.warehouse_id, self.wh2)   # preseleccionada
 
-    def test_p4_sin_existencias_en_el_almacen_elegido(self):
-        otro = self.env['stock.warehouse'].create({'name': 'Bodega Este', 'code': 'BE'})
-        self.lead.almacen_id = otro
-        wiz = self._wizard()
-        with patch(ADAPTADOR, return_value=self.respuesta):
-            with self.assertRaisesRegex(UserError, 'no reportó existencias'):
-                wiz.action_consultar_disponibilidad()
-
-    def test_p5_almacen_se_envia_siempre_que_hay_uno(self):
+    def test_p5_almacen_ya_no_se_envia_como_filtro(self):
         self._api()
         http = _http(post=[_resp(200, {'access_token': 'T', 'expires_in': 3600})],
                      get=[_resp(200, MUESTRA), _resp(200, MUESTRA)])
         with patch(HTTP, http):
             self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, 'BN')
-            self.assertEqual(http.get.call_args[1]['params']['almacen'], 'BN')
+            self.assertNotIn('almacen', http.get.call_args[1]['params'])
             self.assertEqual(http.get.call_args[1]['params']['cantidad'], 1.0)
             self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, None)
             self.assertNotIn('almacen', http.get.call_args[1]['params'])
@@ -743,11 +730,15 @@ class TestDisponibilidadIncomel(TransactionCase):
         with patch(HTTP, http):
             wiz.action_consultar_disponibilidad()
         por_codigo = {r.almacen_codigo: r for r in wiz.resultado_ids}
-        self.assertEqual(por_codigo['BN'].chasis, 'CH-001, CH-002')
+        self.assertFalse(por_codigo['BN'].chasis)                      # varios: en blanco
+        self.assertEqual(por_codigo['BN'].chasis_ids.mapped('name'), ['CH-001', 'CH-002'])
         self.assertFalse(por_codigo['BS'].chasis)
         wiz.resultado_elegido_id = por_codigo['BN']
+        with self.assertRaisesRegex(UserError, 'varios chasis'):
+            wiz.action_agregar_linea()
+        wiz.chasis_elegido_id = por_codigo['BN'].chasis_ids[1]
         wiz.action_agregar_linea()
-        self.assertEqual(self.lead.line_ids.chasis, 'CH-001, CH-002')
+        self.assertEqual(self.lead.line_ids.chasis, 'CH-002')
 
     def test_p4_linea_sin_chasis_queda_vacia(self):
         wiz = self._wizard()

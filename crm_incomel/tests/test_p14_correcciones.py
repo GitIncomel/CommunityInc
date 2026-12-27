@@ -1,0 +1,104 @@
+from unittest.mock import patch
+
+from odoo.exceptions import UserError
+from odoo.tests.common import TransactionCase, tagged
+
+ADAPTADOR = 'odoo.addons.crm_incomel.models.crm_lead.CrmLead._incomel_get_precio_ubicaciones'
+
+
+@tagged('post_install', '-at_install')
+class TestP14(TransactionCase):
+    """Escritas sin ejecutar (no hay Odoo en el entorno de desarrollo)."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        Wh = cls.env['stock.warehouse']
+        cls.wh1 = Wh.search([], limit=1)
+        cls.wh2 = Wh.create({'name': 'Almacén P14', 'code': 'P14'})
+        cls.producto = cls.env['product.product'].create(
+            {'name': 'Moto P14', 'sale_ok': True, 'barcode': 'P14-0001'})
+        cls.lista = cls.env['product.pricelist'].create({'name': 'Lista P14'})
+        cls.partner = cls.env['res.partner'].create({
+            'name': 'Cliente P14', 'property_product_pricelist': cls.lista.id})
+        cls.lead = cls.env['crm.lead'].create({
+            'name': 'Op P14', 'type': 'opportunity', 'partner_id': cls.partner.id})
+
+    def _wizard(self, almacen=None):
+        return self.env['crm.lead.disponibilidad.wizard'].create({
+            'lead_id': self.lead.id, 'product_id': self.producto.id, 'quantity': 1.0,
+            'almacen_id': (almacen or self.wh1).id})
+
+    def _resp(self, chasis1, chasis2=None):
+        return {'price': 10.0, 'ubicaciones': [
+            {'almacen_codigo': self.wh2.code, 'almacen_nombre': self.wh2.name,
+             'disponible': 3.0, 'precio': 10.0, 'chasis': ', '.join(chasis2 or []),
+             'chasis_lista': chasis2 or []},
+            {'almacen_codigo': self.wh1.code, 'almacen_nombre': self.wh1.name,
+             'disponible': 2.0, 'precio': 10.0, 'chasis': ', '.join(chasis1),
+             'chasis_lista': chasis1}]}
+
+    # --- 1. Lista de precios
+    def test_lista_de_precios_solo_lectura_en_la_vista(self):
+        arch = self.env.ref('crm_incomel.crm_lead_view_form_incomel').arch_db
+        self.assertRegex(arch, r'<field name="pricelist_id"[^>]*readonly="1"')
+
+    def test_lista_de_precios_sale_del_contacto(self):
+        self.assertEqual(self.lead.pricelist_id, self.lista)
+
+    def test_lista_de_precios_sin_contacto_usa_la_de_la_compania(self):
+        lead = self.env['crm.lead'].create({'name': 'Sin contacto P14', 'type': 'opportunity'})
+        self.assertEqual(lead.pricelist_id, lead._incomel_lista_predeterminada())
+
+    # --- 2. Chasis
+    def test_varios_chasis_en_blanco_y_obliga_a_elegir(self):
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self._resp(['A1', 'A2'])):
+            wiz.action_consultar_disponibilidad()
+        fila = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh1)
+        self.assertFalse(fila.chasis)
+        self.assertEqual(fila.chasis_cantidad, 2)
+        self.assertFalse(wiz.chasis_elegido_id)
+        with self.assertRaisesRegex(UserError, 'varios chasis'):
+            wiz.action_agregar_linea()
+        wiz.chasis_elegido_id = fila.chasis_ids.filtered(lambda c: c.name == 'A2')
+        wiz.action_agregar_linea()
+        self.assertEqual(self.lead.line_ids.chasis, 'A2')
+
+    def test_un_solo_chasis_queda_elegido(self):
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self._resp(['SOLO'])):
+            wiz.action_consultar_disponibilidad()
+        self.assertEqual(wiz.chasis_elegido_id.name, 'SOLO')
+        wiz.action_agregar_linea()
+        self.assertEqual(self.lead.line_ids.chasis, 'SOLO')
+
+    def test_chasis_de_otra_ubicacion_no_vale(self):
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self._resp(['A1', 'A2'], ['B1', 'B2'])):
+            wiz.action_consultar_disponibilidad()
+        ajeno = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh2).chasis_ids[0]
+        wiz.chasis_elegido_id = ajeno
+        with self.assertRaisesRegex(UserError, 'varios chasis'):
+            wiz.action_agregar_linea()
+
+    # --- 3. Almacén solo como referencia
+    def test_se_muestran_todas_las_ubicaciones_y_la_de_referencia_primero(self):
+        wiz = self._wizard(self.wh1)
+        with patch(ADAPTADOR, return_value=self._resp(['A1'], ['B1'])):
+            wiz.action_consultar_disponibilidad()
+        self.assertEqual(len(wiz.resultado_ids), 2)
+        self.assertEqual(wiz.resultado_ids[0].warehouse_id, self.wh1)
+        self.assertTrue(wiz.resultado_ids[0].es_referencia)
+        self.assertEqual(wiz.resultado_elegido_id, wiz.resultado_ids[0])
+
+    def test_linea_de_otro_almacen_con_almacen_fijo_se_rechaza(self):
+        self.env['crm.lead.line'].create({
+            'lead_id': self.lead.id, 'product_id': self.producto.id,
+            'warehouse_id': self.wh1.id})
+        wiz = self._wizard(self.wh1)
+        with patch(ADAPTADOR, return_value=self._resp(['A1'], ['B1'])):
+            wiz.action_consultar_disponibilidad()
+        wiz.resultado_elegido_id = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh2)
+        with self.assertRaisesRegex(UserError, 'ya tiene productos del almacén'):
+            wiz.action_agregar_linea()
