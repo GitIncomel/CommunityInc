@@ -1,5 +1,5 @@
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 
 class CrmLeadLine(models.Model):
@@ -106,6 +106,26 @@ class CrmLeadLine(models.Model):
                 subtotal = currency.round(price * line.product_uom_qty)
                 line.price_subtotal = subtotal
                 line.price_total = subtotal
+
+    @staticmethod
+    def _incomel_clave_chasis(chasis):
+        return ''.join((chasis or '').split()).upper()
+
+    @api.constrains('chasis', 'product_uom_qty', 'lead_id')
+    def _check_chasis(self):
+        for linea in self:
+            clave = self._incomel_clave_chasis(linea.chasis)
+            if not clave:
+                continue
+            if linea.product_uom_qty != 1:
+                raise ValidationError(
+                    'Los productos con chasis se agregan de uno en uno: cantidad 1 por línea.')
+            otras = self.search([('lead_id', '=', linea.lead_id.id), ('id', '!=', linea.id),
+                                 ('chasis', '!=', False)])
+            if any(self._incomel_clave_chasis(o.chasis) == clave for o in otras):
+                raise ValidationError(
+                    'El chasis «%s» ya está en otra línea de esta oportunidad. '
+                    'No se puede repetir el mismo chasis.' % linea.chasis.strip())
 
     def _incomel_bloqueada(self):
         return not self.env.context.get('incomel_forzar') and any(

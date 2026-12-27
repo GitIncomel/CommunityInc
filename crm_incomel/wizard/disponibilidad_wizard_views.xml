@@ -24,7 +24,7 @@
                                placeholder="Escriba o escanee el código de barras"/>
                     </group>
                     <group>
-                        <field name="quantity"/>
+                        <field name="quantity" readonly="consultado and chasis_opciones &gt; 0"/>
                         <field name="price" invisible="not consultado"/>
                     </group>
                 </group>
@@ -65,6 +65,7 @@
                            options="{'no_create': True, 'no_open': True}"
                            required="consultado"/>
                     <field name="chasis_opciones" invisible="1"/>
+                    <field name="chasis_libres_ids" invisible="1"/>
                     <field name="chasis_elegido_id" invisible="chasis_opciones &lt; 1"
                            required="chasis_opciones &gt; 1"
                            options="{'no_create': True, 'no_open': True}"

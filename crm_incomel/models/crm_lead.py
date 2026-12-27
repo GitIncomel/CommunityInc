@@ -5,9 +5,11 @@ import time
 import unicodedata
 
 import requests
+from markupsafe import Markup
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.tools import html_escape as _e
 
 from odoo.addons.conexion_incomel.models.xmlrpc_client import mensaje_error
 
@@ -420,34 +422,110 @@ class CrmLead(models.Model):
             campos_linea, (params.get_param(PARAM_CAMPO_LINEA_CHASIS) or '').strip(),
             CANDIDATOS_LINEA_CHASIS, lambda e: 'CHASIS' in e, tipos=('char', 'text', 'many2one'))
 
-    def _incomel_verificar_chasis(self, remoto, orden_id, valores, avisos):
+    @staticmethod
+    def _incomel_texto_valor(valor):
+        """Valor leído del remoto en texto: many2one [id, nombre] → «nombre (id)»."""
+        if isinstance(valor, (list, tuple)) and len(valor) == 2:
+            return '%s (id %s)' % (valor[1], valor[0])
+        return str(valor) if valor else ''
+
+    def _incomel_verificar_chasis(self, remoto, orden_id, valores, avisos, diag=None):
         """Lee la orden creada y comprueba que cada línea con chasis lo tenga. Si quedó
         vacío lo vuelve a escribir; si aun así queda vacío, lo anota en `avisos`. Nunca
-        interrumpe: la orden ya existe en Incomel."""
+        interrumpe: la orden ya existe en Incomel. `diag` (dict) recibe, por línea, el
+        valor leído del remoto (`leido`) para la nota de diagnóstico."""
+        diag = diag if diag is not None else {}
         try:
             campos_linea = remoto.execute(
                 'sale.order.line', 'fields_get', attributes=['type', 'string', 'relation'])
             campo = self._incomel_campo_chasis_linea(campos_linea)
-            esperados = [l[2].get(campo) for l in valores.get('order_line', [])] if campo else []
-            if not any(esperados):
+            if not campo:
                 return
+            esperados = [l[2].get(campo) for l in valores.get('order_line', [])]
             orden = remoto.execute('sale.order', 'read', [orden_id], fields=['order_line'])
             ids = sorted((orden[0].get('order_line') or []) if orden else [])
-            for id_linea, esperado in zip(ids, esperados):
+            diag['lineas_remotas'] = len(ids)
+            for pos, (id_linea, esperado) in enumerate(zip(ids, esperados)):
                 if not esperado:
                     continue
                 leido = remoto.execute('sale.order.line', 'read', [id_linea], fields=[campo])
-                if leido and leido[0].get(campo):
-                    continue
-                remoto.execute('sale.order.line', 'write', [id_linea], {campo: esperado})
-                leido = remoto.execute('sale.order.line', 'read', [id_linea], fields=[campo])
-                if not (leido and leido[0].get(campo)):
-                    avisos.append('Chasis (no quedó guardado en la línea de Incomel)')
-                    return
+                valor = leido[0].get(campo) if leido else False
+                reescrito = False
+                if not valor:
+                    reescrito = True
+                    remoto.execute('sale.order.line', 'write', [id_linea], {campo: esperado})
+                    leido = remoto.execute('sale.order.line', 'read', [id_linea], fields=[campo])
+                    valor = leido[0].get(campo) if leido else False
+                    if not valor:
+                        avisos.append('Chasis (no quedó guardado en la línea de Incomel)')
+                for d in diag.get('lineas', []):
+                    if d.get('posicion') == pos:
+                        d['id_remoto'] = id_linea
+                        d['leido'] = self._incomel_texto_valor(valor)
+                        d['reescrito'] = reescrito
         except Exception as exc:  # noqa: BLE001 - la orden ya se creó
             _logger.info('CRM Incomel: oportunidad %s, no se pudo verificar el chasis: %s',
                          self.id, type(exc).__name__)
             avisos.append('Chasis (no se pudo comprobar en Incomel)')
+            diag['error_verificacion'] = type(exc).__name__
+
+    def _incomel_nota_chasis(self, diag):
+        """Nota interna (HTML, en español) con lo que pasó con los chasis. '' si no hay chasis."""
+        lineas = diag.get('lineas') or []
+        campo = diag.get('campo')
+        if not lineas and not diag.get('sin_campo'):
+            return ''
+        partes = ['<p><b>Diagnóstico de chasis en la orden de Incomel</b></p>']
+        if not campo:
+            partes.append(
+                '<p>No se encontró en las líneas de venta de Incomel un campo para el chasis, '
+                'por eso no se envió. Campos de la línea que parecen servir (nombre técnico, '
+                'etiqueta, tipo): %s. Elija el correcto en Ajustes (campo de chasis de la línea).</p>'
+                % (self._incomel_lista_html(diag.get('candidatos')) or 'ninguno encontrado'))
+        else:
+            partes.append('<p>Campo usado: <code>%s</code> (tipo en Incomel: %s%s).</p>' % (
+                _e(campo), _e(diag.get('tipo') or '?'),
+                ' → %s' % _e(diag['relacion']) if diag.get('relacion') else ''))
+            if diag.get('campo_configurado') and not diag.get('campo_configurado_existe'):
+                partes.append(
+                    '<p>El campo configurado en Ajustes «<code>%s</code>» no existe en las líneas '
+                    'de Incomel; se usó el detectado automáticamente. Campos parecidos: %s.</p>'
+                    % (_e(diag['campo_configurado']),
+                       self._incomel_lista_html(diag.get('candidatos')) or 'ninguno'))
+            items = []
+            for d in lineas:
+                items.append(
+                    '<li>%s — chasis: <b>%s</b>; enviado: %s; leído de Incomel después de crear: %s</li>'
+                    % (_e(d.get('producto') or ''), _e(d.get('chasis') or ''),
+                       _e(d.get('enviado') or 'nada'),
+                       _e(d.get('leido') or 'vacío') + (
+                           ' (hubo que volver a escribirlo)' if d.get('reescrito') else '')
+                       if 'leido' in d else 'no se pudo leer'))
+            partes.append('<ul>%s</ul>' % ''.join(items))
+            if diag.get('error_verificacion'):
+                partes.append('<p>No se pudo terminar la lectura de la orden en Incomel (%s).</p>'
+                              % _e(diag['error_verificacion']))
+            if any(d.get('leido') == '' or 'leido' not in d for d in lineas if d.get('chasis')):
+                partes.append(
+                    '<p>Si el valor leído está vacío, Incomel no conservó el chasis en ese campo. '
+                    'Campos parecidos en la línea: %s.</p>'
+                    % (self._incomel_lista_html(diag.get('candidatos')) or 'ninguno'))
+        return ''.join(partes)
+
+    @staticmethod
+    def _incomel_lista_html(candidatos):
+        return ', '.join('<code>%s</code> (%s, %s)' % (_e(n), _e(e), _e(t))
+                         for n, e, t in (candidatos or []))
+
+    def _incomel_candidatos_chasis(self, campos_linea):
+        """Campos de la línea remota cuyo nombre o etiqueta contiene chasis/lot/serie/vin."""
+        claves = ('CHASIS', 'LOT', 'SERIE', 'VIN')
+        res = []
+        for nombre, info in sorted(campos_linea.items()):
+            texto = '%s %s' % (self._normalizar(nombre), self._normalizar(info.get('string') or ''))
+            if any(k in texto for k in claves):
+                res.append((nombre, info.get('string') or '', info.get('type') or ''))
+        return res
 
     def _incomel_nit_vendedor(self):
         """NIT del vendedor: `vat` del contacto del usuario (res.users.partner_id).
@@ -519,7 +597,7 @@ class CrmLead(models.Model):
                 faltantes.append('Nro Autorización Netfinance')
         return valores, faltantes
 
-    def _preparar_orden_remota(self, remoto, avisos=None):
+    def _preparar_orden_remota(self, remoto, avisos=None, diag=None):
         """Resuelve cliente, lista de precios y productos en el remoto. No crea nada.
 
         `avisos` (lista) recibe los campos que no se pudieron enviar. No se guarda en el
@@ -571,6 +649,17 @@ class CrmLead(models.Model):
             CANDIDATOS_LINEA_ALMACEN, lambda e: 'ALMACEN' in e,
             tipos=('many2one', 'char'))
         campo_chasis = self._incomel_campo_chasis_linea(campos_linea)
+        if diag is not None:
+            configurado = (params.get_param(PARAM_CAMPO_LINEA_CHASIS) or '').strip()
+            diag.update({
+                'campo': campo_chasis, 'lineas': [],
+                'tipo': campos_linea[campo_chasis].get('type') if campo_chasis else '',
+                'relacion': (campos_linea[campo_chasis].get('relation') or '')
+                if campo_chasis else '',
+                'campo_configurado': configurado,
+                'campo_configurado_existe': configurado in campos_linea,
+                'candidatos': self._incomel_candidatos_chasis(campos_linea),
+            })
         cache_almacenes = {}
         campo_uom = 'product_uom_id' if 'product_uom_id' in campos_linea else 'product_uom'
         lineas = []
@@ -599,6 +688,12 @@ class CrmLead(models.Model):
                 if uom_remota:
                     vals[campo_uom] = uom_remota
             chasis = (linea.chasis or '').strip()
+            d_chasis = {'producto': producto.display_name, 'chasis': chasis,
+                        'posicion': len(lineas), 'enviado': ''}
+            if chasis and diag is not None:
+                diag['lineas'].append(d_chasis)
+                if not campo_chasis:
+                    diag['sin_campo'] = True
             if chasis:
                 if campo_chasis and campos_linea[campo_chasis].get('type') == 'many2one':
                     # En Incomel x_studio_chasis es many2one a stock.lot: se busca el lote/serie
@@ -608,10 +703,14 @@ class CrmLead(models.Model):
                     lote = self._incomel_buscar_lote(remoto, rel, nombre, producto_remoto)
                     if lote:
                         vals[campo_chasis] = lote
-                    elif 'Chasis %s' % nombre not in avisos:
-                        avisos.append('Chasis %s' % nombre)
+                        d_chasis['enviado'] = 'lote de Incomel id %s' % lote
+                    else:
+                        d_chasis['enviado'] = 'no se encontró el lote'
+                        if 'Chasis %s' % nombre not in avisos:
+                            avisos.append('Chasis %s' % nombre)
                 elif campo_chasis:
                     vals[campo_chasis] = chasis
+                    d_chasis['enviado'] = 'texto «%s»' % chasis
                 elif 'Chasis' not in avisos:
                     avisos.append('Chasis')
             alm_linea = linea.warehouse_id or almacen
@@ -681,13 +780,14 @@ class CrmLead(models.Model):
         try:
             remoto = conexion._cliente_remoto()
             avisos = []
-            valores = self._preparar_orden_remota(remoto, avisos)
+            diag = {}
+            valores = self._preparar_orden_remota(remoto, avisos, diag)
             extra, faltantes = self._incomel_datos_extra_orden(remoto)
             faltantes = list(faltantes) + list(avisos)
             valores.update(extra)
             orden_id = remoto.execute('sale.order', 'create', valores)
             nombre = remoto.execute('sale.order', 'read', [orden_id], fields=['name'])
-            self._incomel_verificar_chasis(remoto, orden_id, valores, avisos)
+            self._incomel_verificar_chasis(remoto, orden_id, valores, avisos, diag)
             faltantes = list(faltantes) + [a for a in avisos if a not in faltantes]
         except UserError as exc:
             return self._incomel_marcar_fallido(exc.args[0] if exc.args else str(exc))
@@ -706,6 +806,14 @@ class CrmLead(models.Model):
                      % ', '.join(faltantes))
         self.message_post(body='Orden de venta %s creada en Incomel (id %s).%s'
                           % (nombre, orden_id, aviso))
+        try:
+            nota = self._incomel_nota_chasis(diag)
+            if nota:
+                self.message_post(body=Markup(nota), message_type='comment',
+                                  subtype_xmlid='mail.mt_note')
+        except Exception as exc:  # noqa: BLE001 - el diagnóstico nunca bloquea
+            _logger.info('CRM Incomel: oportunidad %s, nota de chasis: %s',
+                         self.id, type(exc).__name__)
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',

@@ -308,7 +308,7 @@ class TestCrmIncomel(TransactionCase):
         self.lead.netfinance_auth = 'AUT-123'
         almacen = self.env['stock.warehouse'].search([], limit=1)
         almacen.code = 'WH1'
-        self.lead.line_ids.write({'warehouse_id': almacen.id, 'chasis': 'CH-9'})
+        self.lead.line_ids.write({'warehouse_id': almacen.id, 'chasis': 'CH-9', 'product_uom_qty': 1})
         remoto = self._remoto7()
         with patch(PROXY, side_effect=_factory(remoto)):
             self.lead.action_confirmar_venta_incomel()
@@ -340,7 +340,7 @@ class TestCrmIncomel(TransactionCase):
 
     def test_p8_sin_campo_remoto_de_chasis_no_bloquea(self):
         self._activar()
-        self.lead.line_ids.write({'chasis': 'CH-1'})
+        self.lead.line_ids.write({'chasis': 'CH-1', 'product_uom_qty': 1})
         remoto = self._remoto7()
         del remoto.campos_linea['x_studio_chasis']
         with patch(PROXY, side_effect=_factory(remoto)):

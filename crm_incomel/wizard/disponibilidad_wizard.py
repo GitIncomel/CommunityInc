@@ -43,21 +43,40 @@ class DisponibilidadWizard(models.TransientModel):
         'crm.lead.disponibilidad.wizard.line', string='Almacén elegido',
         domain="[('wizard_id', '=', id)]")
     chasis_opciones = fields.Integer(compute='_compute_chasis_opciones')
+    chasis_libres_ids = fields.Many2many(
+        'crm.lead.disponibilidad.wizard.chasis', compute='_compute_chasis_libres',
+        help='Chasis del almacén elegido que aún no están en una línea de la oportunidad.')
     chasis_elegido_id = fields.Many2one(
         'crm.lead.disponibilidad.wizard.chasis', string='Chasis',
-        domain="[('line_id', '=', resultado_elegido_id)]",
+        domain="[('id', 'in', chasis_libres_ids)]",
         help='Si el almacén elegido tiene varios chasis, hay que escoger uno de ellos.')
 
-    @api.depends('resultado_elegido_id.chasis_ids')
+    def _chasis_libres(self):
+        """Chasis del almacén elegido que no están ya en una línea de esta oportunidad."""
+        self.ensure_one()
+        Linea = self.env['crm.lead.line']
+        usados = {Linea._incomel_clave_chasis(c)
+                  for c in self.lead_id.line_ids.mapped('chasis') if c}
+        return self.resultado_elegido_id.chasis_ids.filtered(
+            lambda c: Linea._incomel_clave_chasis(c.name) not in usados)
+
+    @api.depends('resultado_elegido_id.chasis_ids', 'lead_id.line_ids.chasis')
+    def _compute_chasis_libres(self):
+        for wiz in self:
+            wiz.chasis_libres_ids = wiz._chasis_libres()
+
+    @api.depends('resultado_elegido_id.chasis_ids', 'lead_id.line_ids.chasis')
     def _compute_chasis_opciones(self):
         for wiz in self:
-            wiz.chasis_opciones = len(wiz.resultado_elegido_id.chasis_ids)
+            wiz.chasis_opciones = len(wiz._chasis_libres())
 
     @api.onchange('resultado_elegido_id')
     def _onchange_resultado_elegido_id(self):
-        """Un solo chasis: queda elegido. Varios: en blanco hasta que el usuario escoja."""
-        chasis = self.resultado_elegido_id.chasis_ids
-        self.chasis_elegido_id = chasis if len(chasis) == 1 else False
+        """Un solo chasis libre: queda elegido. Varios: en blanco hasta que el usuario escoja."""
+        libres = self._chasis_libres()
+        self.chasis_elegido_id = libres if len(libres) == 1 else False
+        if self.resultado_elegido_id.chasis_ids:
+            self.quantity = 1.0
 
     @api.depends('lead_id', 'lead_id.almacen_id')
     def _compute_almacen_id(self):
@@ -183,8 +202,11 @@ class DisponibilidadWizard(models.TransientModel):
         # Preselecciona la ubicación del almacén de referencia, si tiene existencias.
         previa = creadas.filtered(lambda r: self.almacen_id and r.warehouse_id == self.almacen_id)[:1]
         self.write({'price': resp.get('price') or 0.0, 'consultado': True,
-                    'resultado_elegido_id': previa.id or False,
-                    'chasis_elegido_id': previa.chasis_ids.id if len(previa.chasis_ids) == 1 else False})
+                    'resultado_elegido_id': previa.id or False})
+        libres = self._chasis_libres()
+        self.chasis_elegido_id = libres.id if len(libres) == 1 else False
+        if previa.chasis_ids:
+            self.quantity = 1.0
         return self._reabrir()
 
     def _reabrir(self):
@@ -215,11 +237,19 @@ class DisponibilidadWizard(models.TransientModel):
                 'existentes.' % (fijo.display_name, elegido.warehouse_id.display_name,
                                  fijo.display_name))
         chasis = elegido.chasis_ids
-        if len(chasis) > 1 and not (self.chasis_elegido_id and self.chasis_elegido_id in chasis):
-            raise UserError('Este almacén tiene varios chasis disponibles. Elija el chasis '
-                            'que desea agregar.')
-        nombre_chasis = (self.chasis_elegido_id.name if len(chasis) > 1 else
-                         chasis.name) or False
+        nombre_chasis = False
+        if chasis:
+            if self.quantity != 1:
+                raise UserError('Los productos con chasis se agregan de uno en uno: '
+                                'cantidad 1 por línea.')
+            libres = self._chasis_libres()
+            if not libres:
+                raise UserError('Todos los chasis de este almacén ya están en líneas de esta '
+                                'oportunidad.')
+            if len(libres) > 1 and not (self.chasis_elegido_id and self.chasis_elegido_id in libres):
+                raise UserError('Este almacén tiene varios chasis disponibles. Elija el chasis '
+                                'que desea agregar.')
+            nombre_chasis = (self.chasis_elegido_id if len(libres) > 1 else libres).name
         self.env['crm.lead.line'].create({
             'lead_id': self.lead_id.id,
             'product_id': self.product_id.id,
