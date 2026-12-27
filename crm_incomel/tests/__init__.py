@@ -4,3 +4,4 @@ from . import test_p12_almacen
 from . import test_p14_correcciones
 from . import test_p16_chasis_duplicar
 from . import test_p17_chasis_unico
+from . import test_p18_almacenes_mixtos

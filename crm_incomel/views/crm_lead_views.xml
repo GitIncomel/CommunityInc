@@ -33,7 +33,7 @@
                         <field name="pricelist_id" options="{'no_create': True, 'no_open': True}"
                                readonly="1" force_save="1"/>
                         <field name="almacen_id" options="{'no_create': True}"
-                               readonly="remote_order_id or estado_venta == 'confirmado' or line_ids"/>
+                               readonly="remote_order_id or estado_venta == 'confirmado'"/>
                         <field name="netfinance_auth" invisible="not es_lista_credito"
                                readonly="remote_order_id or estado_venta == 'confirmado'"/>
                     </group>
@@ -65,8 +65,7 @@
                             <field name="product_uom_qty"/>
                             <field name="product_uom_id" groups="uom.group_uom" options="{'no_open': True}"/>
                             <field name="disponible" optional="show"/>
-                            <field name="warehouse_id" options="{'no_create': True}" optional="show"
-                                   readonly="parent.almacen_id"/>
+                            <field name="warehouse_id" options="{'no_create': True}" optional="show"/>
                             <field name="price_unit"/>
                             <field name="discount" string="Desc. %" optional="show"/>
                             <field name="tax_ids" widget="many2many_tags" options="{'no_create': True}"

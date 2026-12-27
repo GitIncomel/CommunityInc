@@ -92,7 +92,8 @@ class TestP14(TransactionCase):
         self.assertTrue(wiz.resultado_ids[0].es_referencia)
         self.assertEqual(wiz.resultado_elegido_id, wiz.resultado_ids[0])
 
-    def test_linea_de_otro_almacen_con_almacen_fijo_se_rechaza(self):
+    def test_linea_de_otro_almacen_ya_no_se_rechaza(self):
+        # p18: se quitó el almacén fijo; se pueden mezclar almacenes en la oportunidad.
         self.env['crm.lead.line'].create({
             'lead_id': self.lead.id, 'product_id': self.producto.id,
             'warehouse_id': self.wh1.id})
@@ -100,5 +101,6 @@ class TestP14(TransactionCase):
         with patch(ADAPTADOR, return_value=self._resp(['A1'], ['B1'])):
             wiz.action_consultar_disponibilidad()
         wiz.resultado_elegido_id = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh2)
-        with self.assertRaisesRegex(UserError, 'ya tiene productos del almacén'):
-            wiz.action_agregar_linea()
+        wiz.chasis_elegido_id = wiz.resultado_elegido_id.chasis_ids[:1]
+        wiz.action_agregar_linea()
+        self.assertEqual(self.lead.line_ids.mapped('warehouse_id'), self.wh1 | self.wh2)

@@ -21,45 +21,36 @@ class TestP12Almacen(TransactionCase):
             vals['warehouse_id'] = wh.id
         return self.env['crm.lead.line'].create(vals)
 
-    def test_primera_linea_fija_el_almacen(self):
+    # p18: el almacén ya no queda fijo; cada línea lleva el suyo.
+    def test_primera_linea_no_fija_el_almacen_de_la_oportunidad(self):
         self._linea(self.lead, self.wh1)
-        self.assertEqual(self.lead.almacen_id, self.wh1)
+        self.assertFalse(self.lead.almacen_id)
 
-    def test_no_se_cambia_el_almacen_con_lineas(self):
-        self._linea(self.lead, self.wh1)
-        with self.assertRaises(UserError):
-            self.lead.almacen_id = self.wh2
-        with self.assertRaises(UserError):
-            self.lead.almacen_id = False
-
-    def test_sin_lineas_se_puede_cambiar(self):
+    def test_se_puede_cambiar_el_almacen_de_la_oportunidad_con_lineas(self):
         self.lead.almacen_id = self.wh1
+        self._linea(self.lead, self.wh1)
         self.lead.almacen_id = self.wh2
         self.assertEqual(self.lead.almacen_id, self.wh2)
+        self.lead.almacen_id = False
+        self.assertFalse(self.lead.almacen_id)
 
-    def test_linea_con_otro_almacen_se_rechaza(self):
+    def test_lineas_de_distintos_almacenes_en_la_misma_oportunidad(self):
         self._linea(self.lead, self.wh1)
-        with self.assertRaises(UserError):
-            self._linea(self.lead, self.wh2)
+        otra = self._linea(self.lead, self.wh2)
+        self.assertEqual(self.lead.line_ids.mapped('warehouse_id'), self.wh1 | self.wh2)
+        otra.warehouse_id = self.wh1
+        self.assertEqual(otra.warehouse_id, self.wh1)
 
-    def test_linea_sin_almacen_hereda_el_de_la_oportunidad(self):
+    def test_linea_sin_almacen_toma_el_de_la_oportunidad_como_sugerido(self):
         self.lead.almacen_id = self.wh2
         linea = self._linea(self.lead)
         self.assertEqual(linea.warehouse_id, self.wh2)
-        with self.assertRaises(UserError):
-            linea.warehouse_id = self.wh1
+        linea.warehouse_id = self.wh1       # ya no se rechaza
+        self.assertEqual(linea.warehouse_id, self.wh1)
 
-    def test_al_borrar_las_lineas_se_libera(self):
-        linea = self._linea(self.lead, self.wh1)
-        linea.unlink()
-        self.lead.almacen_id = self.wh2
-        self.assertEqual(self.lead.almacen_id, self.wh2)
-
-    def test_asistente_toma_y_bloquea_el_almacen(self):
+    def test_asistente_sugiere_el_almacen_de_la_oportunidad_pero_es_editable(self):
         self.lead.almacen_id = self.wh2
         wiz = self.env['crm.lead.disponibilidad.wizard'].create({'lead_id': self.lead.id})
         self.assertEqual(wiz.almacen_id, self.wh2)
-        self.assertTrue(wiz.almacen_bloqueado)
         wiz.almacen_id = self.wh1
-        with self.assertRaises(UserError):
-            wiz.action_consultar_disponibilidad()
+        self.assertEqual(wiz.almacen_id, self.wh1)

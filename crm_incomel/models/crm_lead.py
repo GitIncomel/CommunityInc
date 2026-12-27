@@ -107,14 +107,6 @@ class CrmLead(models.Model):
                 raise UserError(
                     'La venta ya está Confirmada en Incomel: los datos enviados no se pueden '
                     'modificar (oportunidad %s).' % ', '.join(bloqueadas.mapped('display_name')))
-        if 'almacen_id' in vals and not self.env.context.get('incomel_forzar'):
-            nuevo = vals['almacen_id'] or False
-            for lead in self.filtered(lambda l: l.line_ids and l.almacen_id):
-                if nuevo != lead.almacen_id.id:
-                    raise UserError(
-                        'La oportunidad %s ya tiene productos: el almacén queda fijo en «%s» '
-                        'y no se puede cambiar. Para usar otro almacén, elimine primero todas '
-                        'las líneas.' % (lead.display_name, lead.almacen_id.display_name))
         return super().write(vals)
 
     @api.model_create_multi
@@ -544,15 +536,14 @@ class CrmLead(models.Model):
         return nit
 
     def _incomel_almacen_orden(self):
-        """Almacén local de la orden: el de la oportunidad; si no hay, el de las líneas
-        (el primero, si las líneas usan varios almacenes)."""
+        """Almacén local a nivel de la orden (una sola orden, cada línea lleva el suyo).
+        Es el de la oportunidad si está definido y alguna línea lo usa (o no hay líneas con
+        almacén); si no, el de la primera línea."""
         self.ensure_one()
-        if self.almacen_id:
+        lineas = self.line_ids.sorted(lambda l: (l.sequence, l.id)).filtered('warehouse_id')
+        if self.almacen_id and (not lineas or self.almacen_id in lineas.mapped('warehouse_id')):
             return self.almacen_id
-        for linea in self.line_ids.sorted(lambda l: (l.sequence, l.id)):
-            if linea.warehouse_id:
-                return linea.warehouse_id
-        return self.env['stock.warehouse']
+        return lineas[:1].warehouse_id or self.env['stock.warehouse']
 
     @classmethod
     def _incomel_campo_remoto(cls, campos, configurado, candidatos, etiqueta_ok, tipos=None):
@@ -753,6 +744,27 @@ class CrmLead(models.Model):
             orden['warehouse_id'] = almacen_remoto
         return orden
 
+    def _incomel_nota_almacenes(self):
+        """Nota interna (HTML escapado): almacén de la orden y de cada línea enviada."""
+        self.ensure_one()
+        lineas = self.line_ids.sorted(lambda l: (l.sequence, l.id))
+        if not lineas.filtered('warehouse_id'):
+            return ''
+        orden = self._incomel_almacen_orden()
+        items = []
+        for linea in lineas:
+            texto = linea.product_id.display_name or ''
+            if linea.chasis:
+                texto += ' (chasis %s)' % linea.chasis.strip()
+            items.append('<li>%s: %s</li>' % (
+                _e(texto), _e(linea.warehouse_id.display_name or 'sin almacén')))
+        mixto = len(set(lineas.mapped('warehouse_id').ids)) > 1
+        return ('<p>Almacenes de la orden enviada a Incomel (%s):</p>'
+                '<p>Almacén general de la orden: %s.</p><ul>%s</ul>' % (
+                    'una sola orden con líneas de varios almacenes' if mixto
+                    else 'todas las líneas del mismo almacén',
+                    _e(orden.display_name or 'ninguno'), ''.join(items)))
+
     def _incomel_marcar_fallido(self, mensaje):
         """Deja la venta en Fallido con el mensaje visible. Se confirma en la base (no se
         relanza el error, para que el cambio no se pierda)."""
@@ -806,6 +818,14 @@ class CrmLead(models.Model):
                      % ', '.join(faltantes))
         self.message_post(body='Orden de venta %s creada en Incomel (id %s).%s'
                           % (nombre, orden_id, aviso))
+        try:
+            nota_alm = self._incomel_nota_almacenes()
+            if nota_alm:
+                self.message_post(body=Markup(nota_alm), message_type='comment',
+                                  subtype_xmlid='mail.mt_note')
+        except Exception as exc:  # noqa: BLE001 - la nota nunca bloquea
+            _logger.info('CRM Incomel: oportunidad %s, nota de almacenes: %s',
+                         self.id, type(exc).__name__)
         try:
             nota = self._incomel_nota_chasis(diag)
             if nota:
