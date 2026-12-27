@@ -49,7 +49,7 @@ class CrmLead(models.Model):
         'res.currency', string='Moneda', related='pricelist_id.currency_id',
         store=True, readonly=True)
     almacen_id = fields.Many2one(
-        'stock.warehouse', string='Almacén', check_company=True, tracking=True,
+        'stock.warehouse', string='Almacén', check_company=True, tracking=True, copy=False,
         domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
     numero_lead = fields.Char(
         string='Número de lead', readonly=True, copy=False, index=True, tracking=True,
@@ -71,7 +71,7 @@ class CrmLead(models.Model):
     error_envio = fields.Text(
         string='Error del último envío', readonly=True, copy=False,
         help='Mensaje de error del último envío fallido a Incomel.')
-    line_ids = fields.One2many('crm.lead.line', 'lead_id', string='Líneas de la venta', copy=True)
+    line_ids = fields.One2many('crm.lead.line', 'lead_id', string='Líneas de la venta', copy=False)
     amount_untaxed_lines = fields.Monetary(
         string='Base imponible', compute='_compute_amount_lines', currency_field='currency_id')
     amount_total_lines = fields.Monetary(
@@ -396,6 +396,59 @@ class CrmLead(models.Model):
                 return ids[0]
         return False
 
+    @api.model
+    def _incomel_buscar_lote(self, remoto, modelo, nombre, producto_remoto):
+        """Lote/serie (chasis) en el remoto. Prueba, en orden: nombre exacto y producto,
+        nombre exacto, y lo mismo sin distinguir mayúsculas. Incluye lotes archivados y
+        de cualquier compañía del usuario remoto. Devuelve el id o False."""
+        contexto = {'active_test': False}
+        for operador in ('=', '=ilike'):
+            for dominio in ([('name', operador, nombre), ('product_id', '=', producto_remoto)],
+                            [('name', operador, nombre)]):
+                ids = remoto.execute(modelo, 'search', dominio, limit=2, context=contexto)
+                if len(ids) > 1:
+                    raise UserError(
+                        'Hay más de un chasis «%s» en Incomel que coincide. '
+                        'Corrija los datos para que sea único.' % nombre)
+                if ids:
+                    return ids[0]
+        return False
+
+    def _incomel_campo_chasis_linea(self, campos_linea):
+        params = self.env['ir.config_parameter'].sudo()
+        return self._incomel_campo_remoto(
+            campos_linea, (params.get_param(PARAM_CAMPO_LINEA_CHASIS) or '').strip(),
+            CANDIDATOS_LINEA_CHASIS, lambda e: 'CHASIS' in e, tipos=('char', 'text', 'many2one'))
+
+    def _incomel_verificar_chasis(self, remoto, orden_id, valores, avisos):
+        """Lee la orden creada y comprueba que cada línea con chasis lo tenga. Si quedó
+        vacío lo vuelve a escribir; si aun así queda vacío, lo anota en `avisos`. Nunca
+        interrumpe: la orden ya existe en Incomel."""
+        try:
+            campos_linea = remoto.execute(
+                'sale.order.line', 'fields_get', attributes=['type', 'string', 'relation'])
+            campo = self._incomel_campo_chasis_linea(campos_linea)
+            esperados = [l[2].get(campo) for l in valores.get('order_line', [])] if campo else []
+            if not any(esperados):
+                return
+            orden = remoto.execute('sale.order', 'read', [orden_id], fields=['order_line'])
+            ids = sorted((orden[0].get('order_line') or []) if orden else [])
+            for id_linea, esperado in zip(ids, esperados):
+                if not esperado:
+                    continue
+                leido = remoto.execute('sale.order.line', 'read', [id_linea], fields=[campo])
+                if leido and leido[0].get(campo):
+                    continue
+                remoto.execute('sale.order.line', 'write', [id_linea], {campo: esperado})
+                leido = remoto.execute('sale.order.line', 'read', [id_linea], fields=[campo])
+                if not (leido and leido[0].get(campo)):
+                    avisos.append('Chasis (no quedó guardado en la línea de Incomel)')
+                    return
+        except Exception as exc:  # noqa: BLE001 - la orden ya se creó
+            _logger.info('CRM Incomel: oportunidad %s, no se pudo verificar el chasis: %s',
+                         self.id, type(exc).__name__)
+            avisos.append('Chasis (no se pudo comprobar en Incomel)')
+
     def _incomel_nit_vendedor(self):
         """NIT del vendedor: `vat` del contacto del usuario (res.users.partner_id).
 
@@ -517,9 +570,7 @@ class CrmLead(models.Model):
             campos_linea, (params.get_param(PARAM_CAMPO_LINEA_ALMACEN) or '').strip(),
             CANDIDATOS_LINEA_ALMACEN, lambda e: 'ALMACEN' in e,
             tipos=('many2one', 'char'))
-        campo_chasis = self._incomel_campo_remoto(
-            campos_linea, (params.get_param(PARAM_CAMPO_LINEA_CHASIS) or '').strip(),
-            CANDIDATOS_LINEA_CHASIS, lambda e: 'CHASIS' in e, tipos=('char', 'text', 'many2one'))
+        campo_chasis = self._incomel_campo_chasis_linea(campos_linea)
         cache_almacenes = {}
         campo_uom = 'product_uom_id' if 'product_uom_id' in campos_linea else 'product_uom'
         lineas = []
@@ -554,9 +605,7 @@ class CrmLead(models.Model):
                     # por nombre y producto (cada chasis por separado, se usa el primero).
                     rel = campos_linea[campo_chasis].get('relation') or 'stock.lot'
                     nombre = chasis.split(',')[0].strip()
-                    lote = self._buscar_uno(
-                        remoto, rel, [[('name', '=', nombre), ('product_id', '=', producto_remoto)],
-                                      [('name', '=', nombre)]], 'chasis')
+                    lote = self._incomel_buscar_lote(remoto, rel, nombre, producto_remoto)
                     if lote:
                         vals[campo_chasis] = lote
                     elif 'Chasis %s' % nombre not in avisos:
@@ -638,6 +687,8 @@ class CrmLead(models.Model):
             valores.update(extra)
             orden_id = remoto.execute('sale.order', 'create', valores)
             nombre = remoto.execute('sale.order', 'read', [orden_id], fields=['name'])
+            self._incomel_verificar_chasis(remoto, orden_id, valores, avisos)
+            faltantes = list(faltantes) + [a for a in avisos if a not in faltantes]
         except UserError as exc:
             return self._incomel_marcar_fallido(exc.args[0] if exc.args else str(exc))
         except Exception as exc:  # noqa: BLE001 - red, protocolo, credenciales
@@ -651,7 +702,7 @@ class CrmLead(models.Model):
             'estado_venta': 'confirmado', 'error_envio': False})
         aviso = ''
         if faltantes:
-            aviso = (' No se enviaron estos campos porque no existen en Incomel: %s.'
+            aviso = (' Estos datos no se enviaron o no quedaron guardados en Incomel: %s.'
                      % ', '.join(faltantes))
         self.message_post(body='Orden de venta %s creada en Incomel (id %s).%s'
                           % (nombre, orden_id, aviso))

@@ -51,12 +51,12 @@ class TestP14(TransactionCase):
         self.assertEqual(lead.pricelist_id, lead._incomel_lista_predeterminada())
 
     # --- 2. Chasis
-    def test_varios_chasis_en_blanco_y_obliga_a_elegir(self):
+    def test_varios_chasis_se_muestran_y_obliga_a_elegir(self):
         wiz = self._wizard()
         with patch(ADAPTADOR, return_value=self._resp(['A1', 'A2'])):
             wiz.action_consultar_disponibilidad()
         fila = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh1)
-        self.assertFalse(fila.chasis)
+        self.assertEqual(fila.chasis, 'A1, A2')   # parte 16: se muestran todos
         self.assertEqual(fila.chasis_cantidad, 2)
         self.assertFalse(wiz.chasis_elegido_id)
         with self.assertRaisesRegex(UserError, 'varios chasis'):

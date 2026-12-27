@@ -730,7 +730,7 @@ class TestDisponibilidadIncomel(TransactionCase):
         with patch(HTTP, http):
             wiz.action_consultar_disponibilidad()
         por_codigo = {r.almacen_codigo: r for r in wiz.resultado_ids}
-        self.assertFalse(por_codigo['BN'].chasis)                      # varios: en blanco
+        self.assertEqual(por_codigo['BN'].chasis, 'CH-001, CH-002')    # varios: se muestran todos
         self.assertEqual(por_codigo['BN'].chasis_ids.mapped('name'), ['CH-001', 'CH-002'])
         self.assertFalse(por_codigo['BS'].chasis)
         wiz.resultado_elegido_id = por_codigo['BN']

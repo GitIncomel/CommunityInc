@@ -177,7 +177,6 @@ class DisponibilidadWizard(models.TransientModel):
                 'almacen_nombre': u.get('almacen_nombre') or '',
                 'disponible': u.get('disponible') or 0.0,
                 'precio': u.get('precio') if u.get('precio') is not None else (resp.get('price') or 0.0),
-                'chasis': lista[0] if len(lista) == 1 else '',   # varios: la columna va en blanco
                 'warehouse_id': wh.id,
                 'chasis_ids': [(0, 0, {'name': c}) for c in lista],
             })
@@ -220,7 +219,7 @@ class DisponibilidadWizard(models.TransientModel):
             raise UserError('Este almacén tiene varios chasis disponibles. Elija el chasis '
                             'que desea agregar.')
         nombre_chasis = (self.chasis_elegido_id.name if len(chasis) > 1 else
-                         (chasis.name if chasis else elegido.chasis)) or False
+                         chasis.name) or False
         self.env['crm.lead.line'].create({
             'lead_id': self.lead_id.id,
             'product_id': self.product_id.id,
@@ -240,12 +239,18 @@ class DisponibilidadWizardLine(models.TransientModel):
     wizard_id = fields.Many2one('crm.lead.disponibilidad.wizard', required=True, ondelete='cascade')
     almacen_codigo = fields.Char(string='Código')
     almacen_nombre = fields.Char(string='Almacén en Incomel')
-    chasis = fields.Char(string='Chasis')   # solo con un único chasis; con varios queda en blanco
+    chasis = fields.Char(string='Chasis', compute='_compute_chasis', store=True)
+    # Un chasis: ese; varios: todos separados por coma (solo para mostrar; el usuario elige uno abajo).
     chasis_ids = fields.One2many('crm.lead.disponibilidad.wizard.chasis', 'line_id',
                                  string='Chasis disponibles')
     chasis_cantidad = fields.Integer(string='Chasis', compute='_compute_chasis_cantidad')
     es_referencia = fields.Boolean(string='Almacén de referencia',
                                    compute='_compute_es_referencia')
+
+    @api.depends('chasis_ids.name')
+    def _compute_chasis(self):
+        for rec in self:
+            rec.chasis = ', '.join(rec.chasis_ids.mapped('name'))
 
     @api.depends('chasis_ids')
     def _compute_chasis_cantidad(self):
