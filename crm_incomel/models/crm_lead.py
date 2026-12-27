@@ -285,10 +285,9 @@ class CrmLead(models.Model):
     def _incomel_get_precio_ubicaciones(self, pricelist, barcode, qty, almacen=None):
         """ÚNICO punto de conexión con la API de Incomel (GET /precio_producto_ubicaciones).
 
-        `almacen`: código del almacén de referencia. Desde 19.0.1.8.3 NO se envía a la API:
-        el almacén elegido es solo la referencia/predeterminado y la consulta siempre trae todas
-        las ubicaciones con existencias (el contrato OpenAPI no define ese parámetro). El
-        argumento se conserva por compatibilidad y se ignora.
+        `almacen`: código del almacén de referencia. Se envía a la API (la API lo exige: sin él
+        responde 422, 27-12), pero el asistente ya no filtra por él: muestra todas las ubicaciones
+        que devuelva la API, con el almacén de referencia primero.
 
         Salida:
             {'price': float,
@@ -302,6 +301,8 @@ class CrmLead(models.Model):
             'codigo_barras': barcode,
             'cantidad': qty,
         }
+        if almacen:
+            params['almacen'] = almacen
         resp = None
         for intento in (1, 2):
             token = self._incomel_api_token(url, usuario, clave, forzar=intento == 2)
@@ -352,6 +353,15 @@ class CrmLead(models.Model):
             return ''
         if isinstance(detalle, str):
             return detalle
+        if isinstance(detalle, list):
+            # 422 de validación: [{'loc': [...], 'msg': ...}, ...]
+            partes = []
+            for d in detalle:
+                if isinstance(d, dict):
+                    campo = '.'.join(str(x) for x in (d.get('loc') or [])[1:])
+                    partes.append(('%s: %s' % (campo, d.get('msg'))) if campo else str(d.get('msg')))
+            if partes:
+                return 'La API de disponibilidad rechazó la consulta: %s' % '; '.join(partes)
         return ''
 
     def action_abrir_disponibilidad_incomel(self):

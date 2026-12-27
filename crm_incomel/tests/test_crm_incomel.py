@@ -680,13 +680,13 @@ class TestDisponibilidadIncomel(TransactionCase):
         self.assertEqual(wiz.resultado_ids[0].warehouse_id, self.wh2)
         self.assertEqual(wiz.resultado_elegido_id.warehouse_id, self.wh2)   # preseleccionada
 
-    def test_p5_almacen_ya_no_se_envia_como_filtro(self):
+    def test_p5_almacen_se_envia_como_referencia(self):
         self._api()
         http = _http(post=[_resp(200, {'access_token': 'T', 'expires_in': 3600})],
                      get=[_resp(200, MUESTRA), _resp(200, MUESTRA)])
         with patch(HTTP, http):
             self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, 'BN')
-            self.assertNotIn('almacen', http.get.call_args[1]['params'])
+            self.assertEqual(http.get.call_args[1]['params']['almacen'], 'BN')
             self.assertEqual(http.get.call_args[1]['params']['cantidad'], 1.0)
             self.lead._incomel_get_precio_ubicaciones(self.pricelist, '1', 1.0, None)
             self.assertNotIn('almacen', http.get.call_args[1]['params'])
