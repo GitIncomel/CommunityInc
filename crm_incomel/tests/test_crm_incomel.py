@@ -508,8 +508,10 @@ class TestDisponibilidadIncomel(TransactionCase):
         with self.assertRaisesRegex(UserError, 'código de barras'):
             wiz.action_consultar_disponibilidad()
         with patch(ADAPTADOR, return_value={'price': 1.0, 'ubicaciones': []}):
-            with self.assertRaisesRegex(UserError, 'no reportó almacenes'):
-                self._wizard().action_consultar_disponibilidad()
+            wiz = self._wizard()
+            wiz.action_consultar_disponibilidad()
+            self.assertFalse(wiz.consultado)
+            self.assertIn('No se encontró disponibilidad', wiz.aviso)
 
     # ------------------------------------------------------------ API HTTP
     def test_ajustes_api_se_guardan_como_parametros(self):
@@ -684,7 +686,7 @@ class TestDisponibilidadIncomel(TransactionCase):
             wiz.action_consultar_disponibilidad()
         self.assertEqual(len(wiz.resultado_ids), len(self.respuesta['ubicaciones']))
         self.assertEqual(wiz.resultado_ids[0].warehouse_id, self.wh2)
-        self.assertEqual(wiz.resultado_elegido_id.warehouse_id, self.wh2)   # preseleccionada
+        self.assertFalse(wiz.resultado_elegido_id)   # selección explícita
 
     def test_p5_almacen_se_envia_como_referencia(self):
         self._api()
@@ -735,15 +737,14 @@ class TestDisponibilidadIncomel(TransactionCase):
         wiz = self._wizard()
         with patch(HTTP, http):
             wiz.action_consultar_disponibilidad()
-        por_codigo = {r.almacen_codigo: r for r in wiz.resultado_ids}
-        self.assertEqual(por_codigo['BN'].chasis, 'CH-001, CH-002')    # varios: se muestran todos
-        self.assertEqual(por_codigo['BN'].chasis_ids.mapped('name'), ['CH-001', 'CH-002'])
-        self.assertFalse(por_codigo['BS'].chasis)
-        wiz.resultado_elegido_id = por_codigo['BN']
-        with self.assertRaisesRegex(UserError, 'varios chasis'):
+        filas = wiz.resultado_ids.filtered(lambda r: r.almacen_codigo == 'BN')
+        self.assertEqual(filas.mapped('chasis'), ['CH-001', 'CH-002'])
+        self.assertEqual(filas.mapped('disponible'), [1.0, 1.0])
+        self.assertFalse(wiz.resultado_ids.filtered(lambda r: r.almacen_codigo == 'BS').chasis)
+        filas[1].action_seleccionar_almacen()
+        self.assertEqual(wiz.quantity, 1.0)
+        with patch(HTTP, _http(get=[_resp(200, muestra)])):
             wiz.action_agregar_linea()
-        wiz.chasis_elegido_id = por_codigo['BN'].chasis_ids[1]
-        wiz.action_agregar_linea()
         self.assertEqual(self.lead.line_ids.chasis, 'CH-002')
 
     def test_p4_linea_sin_chasis_queda_vacia(self):

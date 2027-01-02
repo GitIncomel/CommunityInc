@@ -49,9 +49,9 @@ class TestChasisUnico(TransactionCase):
         wiz = self._wizard(qty=2)
         with patch(ADAPTADOR, return_value=self._resp(['A1', 'A2'])):
             wiz.action_consultar_disponibilidad()
-        self.assertEqual(wiz.quantity, 1.0)   # se fija en 1 al haber chasis
+        wiz.resultado_ids[0].action_seleccionar_almacen()
+        self.assertEqual(wiz.quantity, 1.0)
         wiz.quantity = 2
-        wiz.chasis_elegido_id = wiz.resultado_elegido_id.chasis_ids[0]
         with self.assertRaisesRegex(UserError, 'de uno en uno'):
             wiz.action_agregar_linea()
 
@@ -72,18 +72,20 @@ class TestChasisUnico(TransactionCase):
         wiz = self._wizard()
         with patch(ADAPTADOR, return_value=self._resp(['A1', 'A2', 'A3'])):
             wiz.action_consultar_disponibilidad()
-        self.assertEqual(wiz.chasis_libres_ids.mapped('name'), ['A2', 'A3'])
+        self.assertEqual(wiz.resultado_ids.mapped('chasis'), ['A2', 'A3'])
         self.assertFalse(wiz.chasis_elegido_id)
-        wiz.chasis_elegido_id = wiz.resultado_elegido_id.chasis_ids.filtered(
-            lambda c: c.name == 'A2')
+        wiz.resultado_ids.filtered(lambda r: r.chasis == 'A2').action_seleccionar_almacen()
         wiz.action_agregar_linea()
         self.assertEqual(sorted(self.lead.line_ids.mapped('chasis')), ['A1', 'A2'])
 
-    def test_asistente_preselecciona_el_unico_chasis_libre(self):
+    def test_asistente_no_preselecciona_el_unico_chasis_libre(self):
         self._linea('A1')
         wiz = self._wizard()
         with patch(ADAPTADOR, return_value=self._resp(['A1', 'A2'])):
             wiz.action_consultar_disponibilidad()
+        self.assertFalse(wiz.resultado_elegido_id)
+        self.assertEqual(wiz.resultado_ids.chasis, 'A2')
+        wiz.resultado_ids.action_seleccionar_almacen()
         self.assertEqual(wiz.chasis_elegido_id.name, 'A2')
 
     def test_asistente_todos_los_chasis_usados(self):
@@ -91,7 +93,10 @@ class TestChasisUnico(TransactionCase):
         wiz = self._wizard()
         with patch(ADAPTADOR, return_value=self._resp(['A1'])):
             wiz.action_consultar_disponibilidad()
-        with self.assertRaisesRegex(UserError, 'ya están en líneas'):
+        self.assertFalse(wiz.resultado_ids)
+        self.assertFalse(wiz.consultado)
+        self.assertIn('No se encontró disponibilidad', wiz.aviso)
+        with self.assertRaises(UserError):
             wiz.action_agregar_linea()
 
     # --- nota de diagnóstico del chasis

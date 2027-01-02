@@ -31,8 +31,6 @@
                 <group name="almacen">
                     <field name="almacen_id" options="{'no_create': True, 'no_open': True}"
                            readonly="1"/>
-                    <field name="disponible_almacen"
-                           invisible="not consultado or not almacen_id"/>
                 </group>
                 <field name="aviso" invisible="not aviso" nolabel="1" readonly="1"
                        class="text-info"/>
@@ -47,14 +45,14 @@
                               decoration-bf="seleccionado">
                             <field name="seleccionado" column_invisible="1"/>
                             <button name="action_seleccionar_almacen" type="object"
-                                    string="Seleccionar" icon="fa-circle-o" invisible="seleccionado"/>
+                                    string="" icon="fa-circle-o" help="Seleccionar"
+                                    invisible="seleccionado"/>
                             <button name="action_seleccionar_almacen" type="object"
-                                    string="Seleccionado" icon="fa-check-circle" invisible="not seleccionado"
-                                    class="text-success"/>
+                                    string="" icon="fa-check-circle" help="Seleccionado"
+                                    invisible="not seleccionado" class="text-success"/>
                             <field name="almacen_codigo"/>
                             <field name="almacen_nombre"/>
                             <field name="chasis"/>
-                            <field name="chasis_cantidad" string="Cant. chasis"/>
                             <field name="disponible"/>
                             <field name="precio"/>
                             <field name="warehouse_id"/>
@@ -63,13 +61,11 @@
                     <field name="resultado_elegido_id" invisible="1"/>
                     <field name="chasis_opciones" invisible="1"/>
                     <field name="chasis_libres_ids" invisible="1"/>
-                    <field name="chasis_elegido_id" invisible="chasis_opciones &lt; 1"
-                           options="{'no_create': True, 'no_open': True}"
-                           placeholder="Elija uno de los chasis disponibles"/>
+                    <field name="chasis_elegido_id" invisible="1"/>
                 </group>
                 <footer>
                     <button name="action_agregar_linea" type="object" string="Agregar línea"
-                            class="btn-primary" invisible="not consultado"/>
+                            class="btn-primary" invisible="not consultado or not resultado_elegido_id"/>
                     <button name="action_consultar_disponibilidad" type="object"
                             string="Consultar disponibilidad" invisible="not consultado"/>
                     <button string="Cancelar" special="cancel"/>
