@@ -54,6 +54,8 @@ class CrmLead(models.Model):
         domain="['!', '|', ('name', '=ilike', 'Predeterminado'), "
                "('name', '=ilike', 'Predeterminado (GTQ)'), "
                "'|', ('company_id', '=', False), ('company_id', '=', company_id)]")
+    # Solo viaja con el formulario; create/write consumen la confirmación sin almacenarla.
+    incomel_confirmacion_lista = fields.Char(copy=False)
     currency_id = fields.Many2one(
         'res.currency', string='Moneda', related='pricelist_id.currency_id',
         store=True, readonly=True)
@@ -120,7 +122,95 @@ class CrmLead(models.Model):
         if requerida and not lista:
             raise UserError('Seleccione la lista de precios de la oportunidad antes de agregar productos.')
 
+    @api.model
+    def _incomel_lista_valida_compania(self, lista, company):
+        return bool(lista and lista.active and not self._incomel_lista_prohibida(lista)
+                    and (not lista.company_id or lista.company_id == company))
+
+    @api.model
+    def _incomel_lista_asignada_contacto(self, partner, company):
+        # La propiedad efectiva puede ser un valor por defecto de Odoo, aunque el
+        # contacto no tenga ninguna tarifa específica seleccionada.
+        return partner.with_company(company).specific_property_product_pricelist
+
+    @api.onchange('partner_id', 'company_id')
+    def _onchange_incomel_confirmacion_lista(self):
+        self.incomel_confirmacion_lista = False
+
+    @api.model
+    def incomel_comparar_listas_contacto(self, partner_id, company_id, pricelist_id):
+        """Datos y nombres reales para el diálogo; no modifica ningún registro."""
+        company = self.env['res.company'].browse(company_id) if company_id else self.env.company
+        if company not in self.env.companies:
+            raise UserError('La compañía de la oportunidad no está habilitada para el usuario.')
+        partner = self.env['res.partner'].browse(partner_id).exists()
+        lista = self.env['product.pricelist'].browse(pricelist_id).exists()
+        if not partner or not lista:
+            raise UserError('El contacto o la lista de precios ya no existe.')
+        partner.check_access('read')
+        lista.check_access('read')
+        self._incomel_validar_lista(lista, requerida=True)
+        if not lista.active or (lista.company_id and lista.company_id != company):
+            raise UserError('Seleccione una lista de precios activa de la compañía.')
+        actual = self._incomel_lista_asignada_contacto(partner, company)
+        if actual:
+            actual.check_access('read')
+        permitida = self._incomel_lista_valida_compania(actual, company)
+        return {
+            'diferentes': actual != lista,
+            'contacto': partner.display_name,
+            'actual': {'id': actual.id, 'display_name': actual.display_name} if actual else False,
+            'actual_permitida': permitida,
+            'seleccionada': {'id': lista.id, 'display_name': lista.display_name},
+            'confirmacion': '%s:%s:%s:%s' % (partner.id, company.id, lista.id, actual.id or 0),
+        }
+
+    def _incomel_aplicar_confirmacion_lista(self, confirmacion):
+        """Aplica la decisión expresa al guardar, respetando permisos del contacto."""
+        self.ensure_one()
+        if self.remote_order_id or self.estado_venta == 'confirmado':
+            raise UserError('No se puede actualizar la lista de una venta confirmada.')
+        company = self.company_id or self.env.company
+        if not self.partner_id or not self.pricelist_id:
+            raise UserError('Vuelva a seleccionar la lista de precios con el contacto asignado.')
+        datos = self.incomel_comparar_listas_contacto(
+            self.partner_id.id, company.id, self.pricelist_id.id)
+        if confirmacion != datos['confirmacion']:
+            # Si otro usuario ya dejó la lista solicitada, no hay nada que actualizar.
+            esperado = '%s:%s:%s:' % (self.partner_id.id, company.id, self.pricelist_id.id)
+            if not datos['diferentes'] and isinstance(confirmacion, str) and confirmacion.startswith(esperado):
+                return
+            raise UserError('El contacto, la compañía o su lista de precios cambió. '
+                            'Vuelva a seleccionar la lista para confirmar la actualización.')
+        if datos['diferentes']:
+            self.partner_id.with_company(company).write({
+                'specific_property_product_pricelist': self.pricelist_id.id,
+            })
+
+    def _incomel_sincronizar_lista_contacto(self, cambio_explicito=False):
+        """Sin líneas: asignación inicial o cambio explícito de tarifa, al guardar."""
+        self.ensure_one()
+        if not self.partner_id or not self.pricelist_id or self.remote_order_id or self.estado_venta == 'confirmado':
+            return
+        company = self.company_id or self.env.company
+        actual = self._incomel_lista_asignada_contacto(self.partner_id, company)
+        if not cambio_explicito and self._incomel_lista_valida_compania(actual, company):
+            return
+        if not self._incomel_lista_valida_compania(self.pricelist_id, company):
+            return
+        if actual != self.pricelist_id:
+            self.partner_id.with_company(company).write({
+                'specific_property_product_pricelist': self.pricelist_id.id,
+            })
+
     def write(self, vals):
+        vals = dict(vals)
+        confirmacion = vals.pop('incomel_confirmacion_lista', False)
+        if confirmacion and (len(self) != 1 or self.line_ids or self.remote_order_id
+                            or self.estado_venta == 'confirmado'):
+            raise UserError('La lista de precios del contacto solo se puede actualizar '
+                            'desde una oportunidad sin líneas de venta y no confirmada.')
+        cambios = self.browse()
         if 'pricelist_id' in vals:
             nueva = vals['pricelist_id'] or False
             cambios = self.filtered(lambda l: l.pricelist_id.id != nueva)
@@ -146,17 +236,40 @@ class CrmLead(models.Model):
                 raise UserError(
                     'La venta ya está Confirmada en Incomel: los datos enviados no se pueden '
                     'modificar (oportunidad %s).' % ', '.join(bloqueadas.mapped('display_name')))
-        return super().write(vals)
+        # No sincronizar por una edición ajena a las tarifas ni por force_save
+        # cuando ya hay productos. La operación y la tarifa del cliente son atómicas.
+        candidatas = self.filtered(lambda l: not l.line_ids and not l.remote_order_id
+                                   and l.estado_venta != 'confirmado')
+        revisar = candidatas if any(k in vals for k in ('partner_id', 'company_id', 'pricelist_id')) else self.browse()
+        if not confirmacion and not revisar:
+            return super().write(vals)
+        with self.env.cr.savepoint():
+            resultado = super().write(vals)
+            if confirmacion:
+                self._incomel_aplicar_confirmacion_lista(confirmacion)
+            else:
+                for lead in revisar:
+                    lead._incomel_sincronizar_lista_contacto(cambio_explicito=lead in cambios)
+        return resultado
 
     @api.model_create_multi
     def create(self, vals_list):
+        vals_list = [dict(vals) for vals in vals_list]
+        confirmaciones = [vals.pop('incomel_confirmacion_lista', False) for vals in vals_list]
         for vals in vals_list:
             if vals.get('pricelist_id'):
                 self._incomel_validar_lista(self.env['product.pricelist'].browse(vals['pricelist_id']))
             if not vals.get('numero_lead'):
                 vals['numero_lead'] = self.env['ir.sequence'].sudo().next_by_code(
                     'crm.lead.incomel') or False
-        return super().create(vals_list)
+        with self.env.cr.savepoint():
+            leads = super().create(vals_list)
+            for lead, vals, confirmacion in zip(leads, vals_list, confirmaciones):
+                if confirmacion:
+                    lead._incomel_aplicar_confirmacion_lista(confirmacion)
+                elif not lead.line_ids:
+                    lead._incomel_sincronizar_lista_contacto(cambio_explicito=bool(vals.get('pricelist_id')))
+        return leads
 
     @api.depends('partner_id', 'company_id')
     def _compute_pricelist_id(self):
@@ -165,9 +278,17 @@ class CrmLead(models.Model):
                 # No modificar la lista por un cambio de contacto/compañía con líneas.
                 continue
             if lead.partner_id:
-                partner = lead.partner_id.with_company(lead.company_id or self.env.company)
-                lista = partner.property_product_pricelist
-                lead.pricelist_id = (False if lead._incomel_lista_prohibida(lista) else lista)
+                company = lead.company_id or self.env.company
+                partner = lead.partner_id.with_company(company)
+                asignada = lead._incomel_lista_asignada_contacto(partner, company)
+                if lead._incomel_lista_valida_compania(asignada, company):
+                    lead.pricelist_id = asignada
+                elif lead._incomel_lista_valida_compania(lead.pricelist_id, company):
+                    # Sin tarifa propia válida: mantener la que ya eligió el vendedor.
+                    continue
+                else:
+                    lista = partner.property_product_pricelist
+                    lead.pricelist_id = (lista if lead._incomel_lista_valida_compania(lista, company) else False)
             elif not lead.pricelist_id or lead._incomel_lista_prohibida(lead.pricelist_id):
                 # Sin contacto, sugerir la primera lista permitida de la compañía.
                 lead.pricelist_id = lead._incomel_lista_predeterminada()

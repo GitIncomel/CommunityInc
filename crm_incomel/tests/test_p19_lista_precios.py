@@ -49,7 +49,7 @@ class TestP19ListaPrecios(TransactionCase):
 
     def test_contacto_con_lista_prohibida_no_la_asigna(self):
         cliente = self.env['res.partner'].create({'name': 'Cliente P19',
-                                                  'property_product_pricelist': self.prohibida.id})
+                                                  'specific_property_product_pricelist': self.prohibida.id})
         lead = self.env['crm.lead'].create({'name': 'Cliente con predeterminado', 'partner_id': cliente.id})
         self.assertFalse(lead.pricelist_id)
         with self.assertRaisesRegex(UserError, 'Seleccione la lista de precios'):
@@ -69,3 +69,111 @@ class TestP19ListaPrecios(TransactionCase):
         with self.assertRaisesRegex(UserError, 'lista de precios cambió'):
             wiz.action_agregar_linea()
         self.assertFalse(self.lead.line_ids)
+
+    def test_comparacion_muestra_nombres_y_no_modifica_contacto(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente P20 comparación',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        datos = self.env['crm.lead'].incomel_comparar_listas_contacto(
+            cliente.id, self.env.company.id, self.lista_b.id)
+        self.assertTrue(datos['diferentes'])
+        self.assertTrue(datos['actual_permitida'])
+        self.assertEqual(datos['actual']['display_name'], self.lista_a.display_name)
+        self.assertEqual(datos['seleccionada']['display_name'], self.lista_b.display_name)
+        self.assertEqual(cliente.property_product_pricelist, self.lista_a)
+        iguales = self.env['crm.lead'].incomel_comparar_listas_contacto(
+            cliente.id, self.env.company.id, self.lista_a.id)
+        self.assertFalse(iguales['diferentes'])
+
+    def test_confirmacion_actualiza_contacto_al_guardar(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente P20 guardar',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad P20', 'partner_id': cliente.id})
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        # La consulta del diálogo no toca el contacto antes de guardar.
+        self.assertEqual(cliente.property_product_pricelist, self.lista_a)
+        lead.write({'pricelist_id': self.lista_b.id,
+                    'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertEqual(lead.pricelist_id, self.lista_b)
+        self.assertEqual(cliente.property_product_pricelist, self.lista_b)
+        self.assertFalse(lead.incomel_confirmacion_lista)
+
+    def test_confirmacion_en_oportunidad_nueva_con_lista_prohibida(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente P20 predeterminado',
+                                                  'specific_property_product_pricelist': self.prohibida.id})
+        Lead = self.env['crm.lead']
+        datos = Lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        self.assertFalse(datos['actual_permitida'])
+        lead = Lead.create({'name': 'Oportunidad P20 nueva', 'partner_id': cliente.id,
+                            'pricelist_id': self.lista_b.id,
+                            'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertEqual(lead.pricelist_id, self.lista_b)
+        self.assertEqual(cliente.property_product_pricelist, self.lista_b)
+        self.assertFalse(lead.incomel_confirmacion_lista)
+
+    def test_confirmacion_no_sobrescribe_cambio_posterior_del_contacto(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente P20 concurrencia',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad P20', 'partner_id': cliente.id})
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        cliente.specific_property_product_pricelist = self.prohibida
+        with self.assertRaisesRegex(UserError, 'cambió'):
+            lead.write({'pricelist_id': self.lista_b.id,
+                        'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertEqual(cliente.property_product_pricelist, self.prohibida)
+        self.assertEqual(lead.pricelist_id, self.lista_a)
+
+    def test_confirmacion_bloqueada_si_ya_tiene_lineas(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente P20 líneas',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad P20', 'partner_id': cliente.id})
+        self.env['crm.lead.line'].create({'lead_id': lead.id, 'product_id': self.producto.id})
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        with self.assertRaisesRegex(UserError, 'sin líneas'):
+            lead.write({'pricelist_id': self.lista_b.id,
+                        'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertEqual(cliente.property_product_pricelist, self.lista_a)
+
+    def test_sin_lista_especifica_conserva_y_asigna_lista_oportunidad(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente sin lista P20',
+                                                  'specific_property_product_pricelist': False})
+        self.assertFalse(cliente.specific_property_product_pricelist)
+        self.lead.write({'partner_id': cliente.id})
+        self.assertEqual(self.lead.pricelist_id, self.lista_a)
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_a)
+
+    def test_cambio_manual_sin_lineas_actualiza_contacto(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente cambio P20',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad cambio', 'partner_id': cliente.id})
+        lead.pricelist_id = self.lista_b
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_b)
+        self.env['crm.lead.line'].create({'lead_id': lead.id, 'product_id': self.producto.id})
+        with self.assertRaises(UserError):
+            lead.pricelist_id = self.lista_a
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_b)
+
+    def test_comparacion_distingue_tarifa_heredada(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente tarifa heredada P20',
+                                                  'specific_property_product_pricelist': False})
+        datos = self.env['crm.lead'].incomel_comparar_listas_contacto(
+            cliente.id, self.env.company.id, self.lista_b.id)
+        self.assertFalse(datos['actual'])
+        self.assertFalse(datos['actual_permitida'])
+        self.assertFalse(cliente.specific_property_product_pricelist)
+
+    def test_contacto_sin_tarifa_asignada_al_crear_con_lista(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente nuevo P20',
+                                                  'specific_property_product_pricelist': False})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad nueva', 'partner_id': cliente.id,
+                                             'pricelist_id': self.lista_b.id})
+        self.assertEqual(lead.pricelist_id, self.lista_b)
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_b)
+
+    def test_elegir_lista_contacto_no_cambia_su_tarifa(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente conserva P20',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad conserva', 'partner_id': cliente.id})
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        lead.write({'pricelist_id': datos['actual']['id']})
+        self.assertEqual(lead.pricelist_id, self.lista_a)
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_a)

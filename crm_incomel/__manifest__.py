@@ -1,6 +1,6 @@
 {
     'name': 'CRM Incomel',
-    'version': '19.0.1.8.11',
+    'version': '19.0.1.8.12',
     'category': 'Sales/CRM',
     'summary': 'Lista de precios y líneas de venta en oportunidades; confirma la venta en el Odoo de Incomel',
     'description': """
@@ -13,7 +13,12 @@ trae de Incomel un producto por código de barras y lo crea aquí si no existe.
     """,
     'author': 'Xetechs',
     'license': 'LGPL-3',
-    'depends': ['conexion_incomel', 'crm', 'sale', 'stock'],
+    'depends': ['conexion_incomel', 'crm', 'sale', 'stock', 'web'],
+    'assets': {
+        'web.assets_backend': [
+            'crm_incomel/static/src/js/pricelist_confirm_field.js',
+        ],
+    },
     'data': [
         'security/ir.model.access.csv',
         'data/ir_sequence.xml',
