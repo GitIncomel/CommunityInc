@@ -26,13 +26,24 @@ class TestP12Almacen(TransactionCase):
         self._linea(self.lead, self.wh1)
         self.assertFalse(self.lead.almacen_id)
 
-    def test_se_puede_cambiar_el_almacen_de_la_oportunidad_con_lineas(self):
+    def test_no_se_puede_cambiar_el_almacen_de_la_oportunidad_con_lineas(self):
         self.lead.almacen_id = self.wh1
+        self.lead.almacen_id = self.wh2  # sin líneas todavía se puede cambiar
         self._linea(self.lead, self.wh1)
-        self.lead.almacen_id = self.wh2
+        with self.assertRaisesRegex(UserError, 'mientras tenga líneas'):
+            self.lead.almacen_id = self.wh1
+        with self.assertRaises(UserError):
+            self.lead.almacen_id = False
+        self.lead.write({'almacen_id': self.wh2.id})  # mismo valor permitido
         self.assertEqual(self.lead.almacen_id, self.wh2)
-        self.lead.almacen_id = False
-        self.assertFalse(self.lead.almacen_id)
+        self.lead.line_ids.unlink()
+        self.lead.almacen_id = self.wh1
+        self.assertEqual(self.lead.almacen_id, self.wh1)
+
+    def test_oportunidad_con_lineas_y_sin_almacen_no_se_puede_modificar(self):
+        self._linea(self.lead, self.wh1)
+        with self.assertRaises(UserError):
+            self.lead.almacen_id = self.wh1
 
     def test_lineas_de_distintos_almacenes_en_la_misma_oportunidad(self):
         self._linea(self.lead, self.wh1)
@@ -48,9 +59,15 @@ class TestP12Almacen(TransactionCase):
         linea.warehouse_id = self.wh1       # ya no se rechaza
         self.assertEqual(linea.warehouse_id, self.wh1)
 
-    def test_asistente_sugiere_el_almacen_de_la_oportunidad_pero_es_editable(self):
+    def test_asistente_hereda_almacen_de_la_oportunidad_sin_editarlo(self):
         self.lead.almacen_id = self.wh2
-        wiz = self.env['crm.lead.disponibilidad.wizard'].create({'lead_id': self.lead.id})
+        Wizard = self.env['crm.lead.disponibilidad.wizard']
+        wiz = Wizard.create({'lead_id': self.lead.id})
         self.assertEqual(wiz.almacen_id, self.wh2)
-        wiz.almacen_id = self.wh1
+        with self.assertRaises(UserError):
+            wiz.almacen_id = self.wh1
+        with self.assertRaises(UserError):
+            Wizard.create({'lead_id': self.lead.id, 'almacen_id': self.wh1.id})
+        self.assertEqual(self.lead.almacen_id, self.wh2)
+        self.lead.almacen_id = self.wh1
         self.assertEqual(wiz.almacen_id, self.wh1)

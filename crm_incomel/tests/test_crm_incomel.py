@@ -87,6 +87,12 @@ class TestCrmIncomel(TransactionCase):
         params.set_param('crm_incomel.activar_conexion', 'True' if activa else '')
         params.set_param('crm_incomel.conexion_id', str(self.conexion.id))
 
+    def _configurar_almacen_antes_de_lineas(self, almacen):
+        self.lead.line_ids.unlink()
+        self.lead.almacen_id = almacen
+        self.env['crm.lead.line'].create({
+            'lead_id': self.lead.id, 'product_id': self.producto.id, 'product_uom_qty': 3})
+
     # ---------------------------------------------------------------- campos
     def test_moneda_sigue_a_la_lista(self):
         self.assertEqual(self.lead.currency_id, self.env.ref('base.USD'))
@@ -247,7 +253,7 @@ class TestCrmIncomel(TransactionCase):
         self.lead.user_id = usuario
         almacen = self.env['stock.warehouse'].search([], limit=1)
         almacen.code = 'WH1'
-        self.lead.almacen_id = almacen
+        self._configurar_almacen_antes_de_lineas(almacen)
         remoto = FakeRemoto()
         with patch(PROXY, side_effect=_factory(remoto)):
             self.lead.action_confirmar_venta_incomel()
@@ -274,7 +280,7 @@ class TestCrmIncomel(TransactionCase):
     def test_p6_almacen_inexistente_en_remoto_no_crea_orden(self):
         self._activar()
         almacen = self.env['stock.warehouse'].search([], limit=1)
-        self.lead.almacen_id = almacen
+        self._configurar_almacen_antes_de_lineas(almacen)
         remoto = FakeRemoto()
         remoto.almacenes = {'code': {}, 'name': {}}
         with patch(PROXY, side_effect=_factory(remoto)):
@@ -368,8 +374,9 @@ class TestCrmIncomel(TransactionCase):
 
     def test_p6_wizard_muestra_disponible_del_almacen_elegido(self):
         almacen = self.env['stock.warehouse'].search([], limit=1)
+        self._configurar_almacen_antes_de_lineas(almacen)
         wiz = self.env['crm.lead.disponibilidad.wizard'].create({
-            'lead_id': self.lead.id, 'product_id': self.producto.id, 'almacen_id': almacen.id})
+            'lead_id': self.lead.id, 'product_id': self.producto.id})
         self.env['crm.lead.disponibilidad.wizard.line'].create({
             'wizard_id': wiz.id, 'warehouse_id': almacen.id, 'disponible': 7.0})
         self.assertEqual(wiz.disponible_almacen, 7.0)
@@ -454,6 +461,9 @@ class TestDisponibilidadIncomel(TransactionCase):
         self.assertEqual(linea.warehouse_id, self.wh1)
 
     def test_abrir_wizard_y_conexion_inactiva(self):
+        with self.assertRaisesRegex(UserError, 'Seleccione el almacén'):
+            self.lead.action_abrir_disponibilidad_incomel()
+        self.lead.almacen_id = self.wh1
         accion = self.lead.action_abrir_disponibilidad_incomel()
         self.assertEqual(accion['res_model'], 'crm.lead.disponibilidad.wizard')
         self.env['ir.config_parameter'].sudo().set_param('crm_incomel.activar_conexion', '')
@@ -657,18 +667,14 @@ class TestDisponibilidadIncomel(TransactionCase):
         self.lead.almacen_id = self.wh2
         wiz = self._wizard()
         self.assertEqual(wiz.almacen_id, self.wh2)
-        wiz.almacen_id = self.wh1                      # editable en el asistente
-        self.assertEqual(wiz.almacen_id, self.wh1)
+        with self.assertRaises(UserError):
+            wiz.almacen_id = self.wh1
+        self.assertEqual(wiz.almacen_id, self.wh2)
         self.assertEqual(self.lead.almacen_id, self.wh2)
         arch = self.env.ref('crm_incomel.crm_lead_disponibilidad_wizard_form').arch_db
-        self.assertIn('name="almacen_id"', arch)
-        self.assertIn('required="1"', arch)
-
-    def test_p4_wizard_quitar_almacen(self):
-        self.lead.almacen_id = self.wh2
-        wiz = self._wizard()
-        wiz.action_quitar_almacen()
-        self.assertFalse(wiz.almacen_id)
+        self.assertRegex(arch, r'<field name="almacen_id"[^>]*readonly="1"')
+        self.assertNotIn('name="resultado_elegido_id" widget="radio"', arch)
+        self.assertIn('name="action_seleccionar_almacen"', arch)
 
     def test_p4_muestra_todas_las_ubicaciones_con_la_del_almacen_primero(self):
         # p14: el almacén elegido es solo referencia; ya no filtra.

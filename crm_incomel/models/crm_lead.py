@@ -101,6 +101,15 @@ class CrmLead(models.Model):
                 lead.pricelist_id and palabra in self._normalizar(lead.pricelist_id.name))
 
     def write(self, vals):
+        if 'almacen_id' in vals:
+            nuevo_almacen = vals['almacen_id'] or False
+            bloqueadas = self.filtered(
+                lambda l: l.line_ids and l.almacen_id.id != nuevo_almacen)
+            if bloqueadas:
+                raise UserError(
+                    'No se puede cambiar el almacén de la oportunidad mientras tenga líneas '
+                    'de venta. Elimine todas las líneas antes de cambiarlo (oportunidad %s).'
+                    % ', '.join(bloqueadas.mapped('display_name')))
         if not self.env.context.get('incomel_forzar') and any(c in vals for c in self._CAMPOS_ENVIADOS):
             bloqueadas = self.filtered(lambda l: l.estado_venta == 'confirmado')
             if bloqueadas:
@@ -363,6 +372,8 @@ class CrmLead(models.Model):
         self._conexion_incomel()  # error claro si está desactivada
         if not self.pricelist_id:
             raise UserError('Seleccione la lista de precios de la oportunidad antes de agregar productos.')
+        if not self.almacen_id:
+            raise UserError('Seleccione el almacén en la oportunidad antes de agregar productos.')
         return {
             'type': 'ir.actions.act_window',
             'name': 'Agregar producto',

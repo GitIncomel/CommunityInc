@@ -23,7 +23,8 @@ class TestP9Consulta(TransactionCase):
             'username': 'u', 'api_key': 'SECRETO-123'})
         cls.pricelist = cls.env['product.pricelist'].create({'name': 'Tarifa P9'})
         cls.lead = cls.env['crm.lead'].create({
-            'name': 'Oportunidad P9', 'type': 'opportunity', 'pricelist_id': cls.pricelist.id})
+            'name': 'Oportunidad P9', 'type': 'opportunity', 'pricelist_id': cls.pricelist.id,
+            'almacen_id': cls.env['stock.warehouse'].search([], limit=1).id})
         params = cls.env['ir.config_parameter'].sudo()
         params.set_param('crm_incomel.activar_conexion', 'True')
         params.set_param('crm_incomel.conexion_id', str(cls.conexion.id))
@@ -34,12 +35,11 @@ class TestP9Consulta(TransactionCase):
 
     def _wizard(self, codigo):
         return self.env['crm.lead.disponibilidad.wizard'].create({
-            'lead_id': self.lead.id, 'modo': 'consulta', 'codigo_consulta': codigo,
-            'almacen_id': self.env['stock.warehouse'].search([], limit=1).id})
+            'lead_id': self.lead.id, 'modo': 'consulta', 'codigo_consulta': codigo})
 
     def test_p11_faltan_campos(self):
         wiz = self._wizard('')
-        wiz.almacen_id = False
+        self.lead.almacen_id = False
         with self.assertRaises(UserError) as cm:
             wiz.action_buscar_producto()
         self.assertIn('Almacén', str(cm.exception))

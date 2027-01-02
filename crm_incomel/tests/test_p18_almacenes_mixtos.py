@@ -53,10 +53,13 @@ class TestAlmacenesMixtos(TransactionCase):
 
     def test_el_almacen_de_la_oportunidad_sin_lineas_que_lo_usen_no_manda(self):
         otro = self.env['stock.warehouse'].create({'name': 'Otro P18', 'code': 'WC'})
-        self.lead.almacen_id = otro
-        self.assertEqual(self.lead._incomel_almacen_orden(), self.wa)
-        self.lead.almacen_id = self.wb
-        self.assertEqual(self.lead._incomel_almacen_orden(), self.wb)
+        for referencia, esperado in ((otro, self.wa), (self.wb, self.wb)):
+            lead = self.lead.copy({'almacen_id': referencia.id})
+            for wh in (self.wa, self.wb):
+                self.env['crm.lead.line'].create({
+                    'lead_id': lead.id, 'product_id': self.producto.id,
+                    'warehouse_id': wh.id, 'price_unit': 10.0})
+            self.assertEqual(lead._incomel_almacen_orden(), esperado)
 
     def test_la_nota_dice_el_almacen_de_cada_linea(self):
         nota = self.lead._incomel_nota_almacenes()

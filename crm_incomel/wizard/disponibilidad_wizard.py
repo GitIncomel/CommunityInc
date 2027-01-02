@@ -11,11 +11,9 @@ class DisponibilidadWizard(models.TransientModel):
     pricelist_id = fields.Many2one(related='lead_id.pricelist_id', string='Lista de precios',
                                    readonly=True)
     almacen_id = fields.Many2one(
-        'stock.warehouse', string='Almacén', compute='_compute_almacen_id', store=True,
-        readonly=False,
-        domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]",
-        help='Almacén de referencia (predeterminado). No limita la consulta: se muestran todas '
-             'las ubicaciones con existencias y este aparece primero y marcado.')
+        related='lead_id.almacen_id', string='Almacén', readonly=True,
+        help='Almacén de referencia de la oportunidad. No limita la consulta: se muestran '
+             'todas las ubicaciones y la de referencia aparece primero si está disponible.')
     company_id = fields.Many2one(related='lead_id.company_id')
     modo = fields.Selection(
         [('existente', 'Producto existente'), ('consulta', 'Consulta de producto')],
@@ -35,7 +33,7 @@ class DisponibilidadWizard(models.TransientModel):
     disponible_almacen = fields.Float(
         string='Disponible en el almacén', digits='Product Unit', readonly=True,
         compute='_compute_disponible_almacen',
-        help='Existencias del producto dentro del almacén elegido (según la consulta a Incomel).')
+        help='Existencias del producto en el almacén de referencia de la oportunidad.')
     resultado_elegido_id = fields.Many2one(
         'crm.lead.disponibilidad.wizard.line', string='Almacén elegido',
         domain="[('wizard_id', '=', id)]")
@@ -75,12 +73,16 @@ class DisponibilidadWizard(models.TransientModel):
         if self.resultado_elegido_id.chasis_ids:
             self.quantity = 1.0
 
-    @api.depends('lead_id', 'lead_id.almacen_id')
-    def _compute_almacen_id(self):
-        # El almacén de la oportunidad es solo el valor sugerido; el usuario puede elegir otro.
-        for wiz in self:
-            if not wiz.almacen_id:
-                wiz.almacen_id = wiz.lead_id.almacen_id
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any('almacen_id' in vals for vals in vals_list):
+            raise UserError('El almacén de referencia se define en la oportunidad.')
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'almacen_id' in vals:
+            raise UserError('El almacén de referencia se define en la oportunidad.')
+        return super().write(vals)
 
     @api.depends('consultado', 'almacen_id', 'resultado_ids.disponible',
                  'resultado_ids.warehouse_id')
@@ -88,13 +90,6 @@ class DisponibilidadWizard(models.TransientModel):
         for wiz in self:
             filas = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == wiz.almacen_id)
             wiz.disponible_almacen = sum(filas.mapped('disponible')) if wiz.almacen_id else 0.0
-
-    def action_quitar_almacen(self):
-        """El radio no permite vaciar la selección: este botón vuelve a «todos los almacenes»."""
-        self.ensure_one()
-        self.almacen_id = False
-        self._onchange_limpiar_resultado()
-        return self._reabrir()
 
     @api.onchange('product_id', 'quantity', 'almacen_id', 'modo', 'codigo_consulta')
     def _onchange_limpiar_resultado(self):
@@ -154,7 +149,7 @@ class DisponibilidadWizard(models.TransientModel):
             raise UserError('La cantidad debe ser mayor que cero.')
         resp = self.lead_id._incomel_get_precio_ubicaciones(
             self.pricelist_id, self.product_id.barcode, self.quantity,
-            self.almacen_id.code or None)   # el almacén es solo referencia: no se envía a la API
+            self.almacen_id.code or None)   # referencia para la API; no limita las ubicaciones
         ubicaciones = (resp or {}).get('ubicaciones') or []
         if not ubicaciones:
             raise UserError('Incomel no reportó almacenes con el producto «%s».' % self.product_id.display_name)
@@ -191,6 +186,7 @@ class DisponibilidadWizard(models.TransientModel):
     def _reabrir(self):
         return {
             'type': 'ir.actions.act_window',
+            'name': 'Agregar producto',
             'res_model': self._name,
             'res_id': self.id,
             'view_mode': 'form',
@@ -200,7 +196,7 @@ class DisponibilidadWizard(models.TransientModel):
     def action_agregar_linea(self):
         self.ensure_one()
         elegido = self.resultado_elegido_id
-        if not self.consultado or not elegido:
+        if not self.consultado or not elegido or elegido.wizard_id != self:
             raise UserError('Consulte la disponibilidad y elija el almacén de donde tomar el producto.')
         if not elegido.warehouse_id:
             raise UserError(
@@ -247,6 +243,24 @@ class DisponibilidadWizardLine(models.TransientModel):
     chasis_cantidad = fields.Integer(string='Chasis', compute='_compute_chasis_cantidad')
     es_referencia = fields.Boolean(string='Almacén de referencia',
                                    compute='_compute_es_referencia')
+    seleccionado = fields.Boolean(string='Seleccionado', compute='_compute_seleccionado')
+
+    @api.depends('wizard_id.resultado_elegido_id')
+    def _compute_seleccionado(self):
+        for rec in self:
+            rec.seleccionado = rec.wizard_id.resultado_elegido_id == rec
+
+    def action_seleccionar_almacen(self):
+        self.ensure_one()
+        wiz = self.wizard_id
+        if not wiz.consultado or self not in wiz.resultado_ids:
+            raise UserError('Consulte nuevamente la disponibilidad antes de elegir el almacén.')
+        if wiz.resultado_elegido_id != self:
+            wiz.resultado_elegido_id = self
+            # Los onchange no se ejecutan automáticamente al pulsar un botón de objeto.
+            wiz._onchange_resultado_elegido_id()
+        return wiz._reabrir()
+
 
     @api.depends('chasis_ids.name')
     def _compute_chasis(self):

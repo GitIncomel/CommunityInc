@@ -22,12 +22,14 @@ class TestP14(TransactionCase):
         cls.partner = cls.env['res.partner'].create({
             'name': 'Cliente P14', 'property_product_pricelist': cls.lista.id})
         cls.lead = cls.env['crm.lead'].create({
-            'name': 'Op P14', 'type': 'opportunity', 'partner_id': cls.partner.id})
+            'name': 'Op P14', 'type': 'opportunity', 'partner_id': cls.partner.id,
+            'almacen_id': cls.wh1.id})
 
     def _wizard(self, almacen=None):
+        if almacen and self.lead.almacen_id != almacen:
+            self.lead.almacen_id = almacen
         return self.env['crm.lead.disponibilidad.wizard'].create({
-            'lead_id': self.lead.id, 'product_id': self.producto.id, 'quantity': 1.0,
-            'almacen_id': (almacen or self.wh1).id})
+            'lead_id': self.lead.id, 'product_id': self.producto.id, 'quantity': 1.0})
 
     def _resp(self, chasis1, chasis2=None):
         return {'price': 10.0, 'ubicaciones': [
@@ -100,7 +102,29 @@ class TestP14(TransactionCase):
         wiz = self._wizard(self.wh1)
         with patch(ADAPTADOR, return_value=self._resp(['A1'], ['B1'])):
             wiz.action_consultar_disponibilidad()
-        wiz.resultado_elegido_id = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh2)
-        wiz.chasis_elegido_id = wiz.resultado_elegido_id.chasis_ids[:1]
+        fila = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh2)
+        accion = fila.action_seleccionar_almacen()
+        self.assertEqual(accion['res_id'], wiz.id)
+        self.assertTrue(fila.seleccionado)
+        self.assertEqual(wiz.resultado_ids.filtered('seleccionado'), fila)
+        self.assertEqual(wiz.chasis_elegido_id.name, 'B1')
+        self.assertEqual(wiz.almacen_id, self.wh1)
         wiz.action_agregar_linea()
         self.assertEqual(self.lead.line_ids.mapped('warehouse_id'), self.wh1 | self.wh2)
+
+    def test_seleccionar_fila_reinicia_chasis_y_mantiene_cantidad_unitaria(self):
+        wiz = self._wizard()
+        with patch(ADAPTADOR, return_value=self._resp(['A1'], ['B1', 'B2'])):
+            wiz.action_consultar_disponibilidad()
+        self.assertEqual(wiz.chasis_elegido_id.name, 'A1')
+        fila = wiz.resultado_ids.filtered(lambda r: r.warehouse_id == self.wh2)
+        fila.action_seleccionar_almacen()
+        self.assertEqual(wiz.resultado_elegido_id, fila)
+        self.assertFalse(wiz.chasis_elegido_id)
+        self.assertEqual(wiz.quantity, 1.0)
+        with self.assertRaisesRegex(UserError, 'varios chasis'):
+            wiz.action_agregar_linea()
+        wiz.chasis_elegido_id = fila.chasis_ids[0]
+        wiz.action_agregar_linea()
+        self.assertEqual(self.lead.line_ids.warehouse_id, self.wh2)
+        self.assertEqual(self.lead.almacen_id, self.wh1)

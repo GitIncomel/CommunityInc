@@ -20,7 +20,7 @@ class TestChasisUnico(TransactionCase):
         cls.pricelist = cls.env['product.pricelist'].create({'name': 'Tarifa P17'})
         cls.lead = cls.env['crm.lead'].create({
             'name': 'Op P17', 'type': 'opportunity', 'partner_id': cls.partner.id,
-            'pricelist_id': cls.pricelist.id})
+            'pricelist_id': cls.pricelist.id, 'almacen_id': cls.wh.id})
 
     def _linea(self, chasis, qty=1.0):
         return self.env['crm.lead.line'].create({
@@ -29,8 +29,7 @@ class TestChasisUnico(TransactionCase):
 
     def _wizard(self, qty=1.0):
         return self.env['crm.lead.disponibilidad.wizard'].create({
-            'lead_id': self.lead.id, 'product_id': self.producto.id, 'quantity': qty,
-            'almacen_id': self.wh.id})
+            'lead_id': self.lead.id, 'product_id': self.producto.id, 'quantity': qty})
 
     def _resp(self, chasis):
         return {'price': 10.0, 'ubicaciones': [
