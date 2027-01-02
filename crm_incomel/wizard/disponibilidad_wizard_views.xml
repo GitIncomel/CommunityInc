@@ -51,11 +51,11 @@
                                     string="" icon="fa-check-circle" help="Seleccionado"
                                     invisible="not seleccionado" class="text-success"/>
                             <field name="almacen_codigo"/>
-                            <field name="almacen_nombre"/>
+                            <field name="almacen_nombre" string="Almacén"/>
                             <field name="chasis"/>
                             <field name="disponible"/>
                             <field name="precio"/>
-                            <field name="warehouse_id"/>
+                            <field name="warehouse_id" column_invisible="1"/>
                         </list>
                     </field>
                     <field name="resultado_elegido_id" invisible="1"/>
