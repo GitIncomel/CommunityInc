@@ -172,3 +172,27 @@ class TestP14(TransactionCase):
         self.assertNotIn('name="chasis_cantidad"', arch)
         self.assertIn('invisible="not consultado or not resultado_elegido_id"', arch)
         self.assertIn('name="chasis_elegido_id" invisible="1"', arch)
+
+    def test_vistas_no_abren_fichas_relacionadas(self):
+        from ast import literal_eval
+        from lxml import etree
+
+        vista = etree.fromstring(self.env.ref(
+            'crm_incomel.crm_lead_view_form_incomel').arch_db.encode())
+        for nombre in ('pricelist_id', 'almacen_id', 'product_id', 'warehouse_id'):
+            campos = vista.xpath("//field[@name='%s']" % nombre)
+            self.assertTrue(campos)
+            for campo in campos:
+                self.assertTrue(literal_eval(campo.get('options'))['no_open'])
+        contactos = vista.xpath("//xpath[contains(@expr, 'partner_id')]/attribute[@name='options']")
+        self.assertEqual(len(contactos), 2)
+        for opciones in contactos:
+            self.assertTrue(literal_eval(opciones.text)['no_open'])
+        asistente = etree.fromstring(self.env.ref(
+            'crm_incomel.crm_lead_disponibilidad_wizard_form').arch_db.encode())
+        for nombre in ('pricelist_id', 'almacen_id', 'product_id', 'warehouse_id'):
+            campo = asistente.xpath("//field[@name='%s']" % nombre)[0]
+            self.assertTrue(literal_eval(campo.get('options'))['no_open'])
+        resultados = asistente.xpath("//field[@name='resultado_ids']")[0]
+        self.assertEqual(resultados.get('widget'), 'incomel_disponibilidad_seleccion')
+        self.assertTrue(resultados.xpath(".//button[@class='o_incomel_seleccionar_fila']"))

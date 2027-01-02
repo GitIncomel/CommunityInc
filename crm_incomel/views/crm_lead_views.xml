@@ -32,7 +32,7 @@
                         <field name="incomel_confirmacion_lista" invisible="1" force_save="1"/>
                         <field name="pricelist_id" widget="incomel_pricelist_confirm" options="{'no_create': True, 'no_open': True}"
                                readonly="remote_order_id or line_ids or estado_venta == 'confirmado'" force_save="1"/>
-                        <field name="almacen_id" options="{'no_create': True}"
+                        <field name="almacen_id" options="{'no_create': True, 'no_open': True}"
                                readonly="line_ids or remote_order_id or estado_venta == 'confirmado'"/>
                         <field name="netfinance_auth" invisible="not es_lista_credito"
                                readonly="remote_order_id or estado_venta == 'confirmado'"/>
@@ -49,23 +49,30 @@
                     </group>
                 </group>
             </xpath>
+            <!-- El contacto se selecciona sin abrir su ficha desde CRM. -->
+            <xpath expr="//group[@name='lead_partner']/field[@name='partner_id']" position="attributes">
+                <attribute name="options">{'no_open': True, 'no_create_edit': True}</attribute>
+            </xpath>
+            <xpath expr="//group[@name='opportunity_partner']/field[@name='partner_id']" position="attributes">
+                <attribute name="options">{'no_open': True, 'no_create_edit': True}</attribute>
+            </xpath>
             <!-- Pestaña «Líneas de la venta», a la izquierda de «Notas» -->
             <xpath expr="//page[@name='internal_notes']" position="before">
                 <page string="Líneas de la venta" name="lineas_venta" invisible="type == 'lead'">
                     <!-- Conexión inactiva: captura normal en la lista -->
                     <field name="line_ids" readonly="remote_order_id or estado_venta == 'confirmado'" invisible="conexion_incomel_activa">
-                        <list string="Líneas de la venta" editable="bottom">
+                        <list string="Líneas de la venta" editable="bottom" open_form_view="0">
                             <field name="sequence" widget="handle"/>
                             <field name="company_id" column_invisible="True"/>
                             <field name="currency_id" column_invisible="True"/>
-                            <field name="product_id" options="{'no_create': True}"/>
+                            <field name="product_id" options="{'no_create': True, 'no_open': True}"/>
                             <field name="chasis"/>
                             <field name="barcode" optional="show"/>
                             <field name="name" widget="text" optional="show"/>
                             <field name="product_uom_qty"/>
                             <field name="product_uom_id" groups="uom.group_uom" options="{'no_open': True}"/>
                             <field name="disponible" optional="show"/>
-                            <field name="warehouse_id" options="{'no_create': True}" optional="show"/>
+                            <field name="warehouse_id" options="{'no_create': True, 'no_open': True}" optional="show"/>
                             <field name="price_unit"/>
                             <field name="discount" string="Desc. %" optional="show"/>
                             <field name="tax_ids" widget="many2many_tags" options="{'no_create': True}"
@@ -80,18 +87,18 @@
                                 string="Agregar producto" class="btn-secondary"/>
                     </div>
                     <field name="line_ids" readonly="remote_order_id or estado_venta == 'confirmado'" invisible="not conexion_incomel_activa">
-                        <list string="Líneas de la venta" editable="bottom" create="0">
+                        <list string="Líneas de la venta" editable="bottom" open_form_view="0" create="0">
                             <field name="sequence" widget="handle"/>
                             <field name="company_id" column_invisible="True"/>
                             <field name="currency_id" column_invisible="True"/>
-                            <field name="product_id" readonly="1"/>
+                            <field name="product_id" options="{'no_create': True, 'no_open': True}" readonly="1"/>
                             <field name="chasis"/>
                             <field name="barcode" optional="show"/>
                             <field name="name" widget="text" optional="show"/>
                             <field name="product_uom_qty"/>
                             <field name="product_uom_id" groups="uom.group_uom" options="{'no_open': True}"/>
                             <field name="disponible"/>
-                            <field name="warehouse_id" options="{'no_create': True}" readonly="1"/>
+                            <field name="warehouse_id" options="{'no_create': True, 'no_open': True}" readonly="1"/>
                             <field name="price_unit"/>
                             <field name="discount" string="Desc. %" optional="show"/>
                             <field name="tax_ids" widget="many2many_tags" options="{'no_create': True}"

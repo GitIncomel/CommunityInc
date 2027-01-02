@@ -1,6 +1,6 @@
 {
     'name': 'CRM Incomel',
-    'version': '19.0.1.8.14',
+    'version': '19.0.1.8.15',
     'category': 'Sales/CRM',
     'summary': 'Lista de precios y líneas de venta en oportunidades; confirma la venta en el Odoo de Incomel',
     'description': """
@@ -17,6 +17,7 @@ trae de Incomel un producto por código de barras y lo crea aquí si no existe.
     'assets': {
         'web.assets_backend': [
             'crm_incomel/static/src/js/pricelist_confirm_field.js',
+            'crm_incomel/static/src/js/disponibilidad_seleccion_field.js',
         ],
     },
     'data': [
