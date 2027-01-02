@@ -203,19 +203,69 @@ class CrmLead(models.Model):
                 'specific_property_product_pricelist': self.pricelist_id.id,
             })
 
+    def _incomel_sin_lineas_al_guardar_lista(self, vals):
+        """Permite cambiar la tarifa si las líneas existentes se eliminan en este guardado."""
+        self.ensure_one()
+        if not self.line_ids:
+            return True
+        restantes = set(self.line_ids.ids)
+        for comando in vals.get('line_ids') or []:
+            operacion = comando[0]
+            if operacion in (2, 3):  # DELETE / UNLINK
+                restantes.discard(comando[1])
+            elif operacion == 5:  # CLEAR
+                restantes.clear()
+            elif operacion == 6:  # SET
+                if comando[2]:
+                    return False
+                restantes.clear()
+            elif operacion != 1:  # CREATE / LINK: no mezclar con la eliminación
+                return False
+        return not restantes
+
+    def _incomel_confirmacion_ya_aplicada(self, confirmacion, vals):
+        """Un reenvío del formulario no es una nueva actualización de la tarifa."""
+        self.ensure_one()
+        company = self.company_id or self.env.company
+        if not self.partner_id or not self.pricelist_id:
+            return False
+        if (('partner_id' in vals and vals['partner_id'] != self.partner_id.id)
+                or ('company_id' in vals and (vals['company_id'] or self.env.company.id) != company.id)
+                or ('pricelist_id' in vals and vals['pricelist_id'] != self.pricelist_id.id)):
+            return False
+        prefijo = '%s:%s:%s:' % (self.partner_id.id, company.id, self.pricelist_id.id)
+        return (isinstance(confirmacion, str) and confirmacion.startswith(prefijo)
+                and self._incomel_lista_asignada_contacto(self.partner_id, company) == self.pricelist_id)
+
     def write(self, vals):
         vals = dict(vals)
         confirmacion = vals.pop('incomel_confirmacion_lista', False)
-        if confirmacion and (len(self) != 1 or self.line_ids or self.remote_order_id
-                            or self.estado_venta == 'confirmado'):
-            raise UserError('La lista de precios del contacto solo se puede actualizar '
-                            'desde una oportunidad sin líneas de venta y no confirmada.')
+        # Odoo puede llamar write sobre un recordset vacío durante operaciones internas.
+        if not self:
+            return super().write(vals)
+        if confirmacion:
+            if len(self) != 1:
+                raise UserError('Confirme la lista de precios de una oportunidad a la vez.')
+            if self._incomel_confirmacion_ya_aplicada(confirmacion, vals):
+                confirmacion = False
+            elif (self.remote_order_id or self.estado_venta == 'confirmado'
+                    or not self._incomel_sin_lineas_al_guardar_lista(vals)):
+                # Dejar el motivo exacto en el log para distinguir líneas reales de una
+                # venta que ya tiene una orden remota, aunque el formulario esté en borrador.
+                _logger.warning('CRM Incomel: confirmación de lista bloqueada: lead=%s, '
+                                'lineas=%s, estado=%s, orden_remota=%s',
+                                self.id, len(self.line_ids), self.estado_venta, self.remote_order_id)
+                raise UserError('La lista de precios del contacto solo se puede actualizar '
+                                'desde una oportunidad sin líneas de venta y no confirmada. '
+                                '(Líneas guardadas: %s; estado: %s; orden en Incomel: %s).'
+                                % (len(self.line_ids), self.estado_venta, self.remote_order_id or 'ninguna'))
         cambios = self.browse()
         if 'pricelist_id' in vals:
             nueva = vals['pricelist_id'] or False
             cambios = self.filtered(lambda l: l.pricelist_id.id != nueva)
-            bloqueadas = cambios.filtered(lambda l: l.line_ids or l.remote_order_id
-                                          or l.estado_venta == 'confirmado')
+            bloqueadas = cambios.filtered(lambda l: l.remote_order_id
+                                          or l.estado_venta == 'confirmado'
+                                          or not l._incomel_sin_lineas_al_guardar_lista(vals))
             if bloqueadas:
                 raise UserError('No se puede cambiar la lista de precios mientras tenga líneas '
                                 'de venta o la venta esté confirmada.')
@@ -238,8 +288,9 @@ class CrmLead(models.Model):
                     'modificar (oportunidad %s).' % ', '.join(bloqueadas.mapped('display_name')))
         # No sincronizar por una edición ajena a las tarifas ni por force_save
         # cuando ya hay productos. La operación y la tarifa del cliente son atómicas.
-        candidatas = self.filtered(lambda l: not l.line_ids and not l.remote_order_id
-                                   and l.estado_venta != 'confirmado')
+        candidatas = self.filtered(lambda l: not l.remote_order_id
+                                   and l.estado_venta != 'confirmado'
+                                   and l._incomel_sin_lineas_al_guardar_lista(vals))
         revisar = candidatas if any(k in vals for k in ('partner_id', 'company_id', 'pricelist_id')) else self.browse()
         if not confirmacion and not revisar:
             return super().write(vals)

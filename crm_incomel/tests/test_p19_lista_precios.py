@@ -177,3 +177,69 @@ class TestP19ListaPrecios(TransactionCase):
         lead.write({'pricelist_id': datos['actual']['id']})
         self.assertEqual(lead.pricelist_id, self.lista_a)
         self.assertEqual(cliente.specific_property_product_pricelist, self.lista_a)
+
+    def test_confirmacion_write_vacio_no_bloquea(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente confirmación vacía',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        Lead = self.env['crm.lead']
+        datos = Lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        self.assertTrue(Lead.write({'incomel_confirmacion_lista': datos['confirmacion']}))
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_a)
+
+    def test_reenvio_confirmacion_ya_aplicada_con_lineas(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente reenvío',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad reenvío', 'partner_id': cliente.id})
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        lead.write({'pricelist_id': self.lista_b.id, 'incomel_confirmacion_lista': datos['confirmacion']})
+        self.env['crm.lead.line'].create({'lead_id': lead.id, 'product_id': self.producto.id})
+        lead.write({'name': 'Edición posterior', 'pricelist_id': self.lista_b.id,
+                    'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertEqual(lead.pricelist_id, self.lista_b)
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_b)
+        self.assertEqual(len(lead.line_ids), 1)
+
+    def test_borrar_todas_las_lineas_y_cambiar_lista_en_el_mismo_guardado(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente elimina líneas',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad elimina líneas', 'partner_id': cliente.id})
+        lineas = self.env['crm.lead.line'].create([
+            {'lead_id': lead.id, 'product_id': self.producto.id},
+            {'lead_id': lead.id, 'product_id': self.producto.id},
+        ])
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        with self.assertRaisesRegex(UserError, 'sin líneas'):
+            lead.write({'line_ids': [(2, lineas[0].id, 0)], 'pricelist_id': self.lista_b.id,
+                        'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertEqual(len(lead.line_ids), 2)
+        lead.write({'line_ids': [(2, linea.id, 0) for linea in lineas], 'pricelist_id': self.lista_b.id,
+                    'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertFalse(lead.line_ids)
+        self.assertEqual(lead.pricelist_id, self.lista_b)
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_b)
+
+    def test_no_actualiza_contacto_con_confirmacion_reenviada_si_cambio_su_lista(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente tarifa modificada',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad tarifa modificada', 'partner_id': cliente.id})
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        lead.write({'pricelist_id': self.lista_b.id, 'incomel_confirmacion_lista': datos['confirmacion']})
+        self.env['crm.lead.line'].create({'lead_id': lead.id, 'product_id': self.producto.id})
+        cliente.specific_property_product_pricelist = self.lista_a
+        with self.assertRaisesRegex(UserError, 'sin líneas'):
+            lead.write({'incomel_confirmacion_lista': datos['confirmacion']})
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_a)
+
+    def test_guardado_formulario_borrador_sin_productos(self):
+        cliente = self.env['res.partner'].create({'name': 'Cliente formulario sin líneas',
+                                                  'specific_property_product_pricelist': self.lista_a.id})
+        lead = self.env['crm.lead'].create({'name': 'Oportunidad formulario', 'partner_id': cliente.id,
+                                            'type': 'opportunity', 'almacen_id': self.wh.id})
+        datos = lead.incomel_comparar_listas_contacto(cliente.id, self.env.company.id, self.lista_b.id)
+        resultado = lead.web_save({'pricelist_id': self.lista_b.id,
+                                   'incomel_confirmacion_lista': datos['confirmacion'], 'line_ids': []},
+                                  {'pricelist_id': {}, 'incomel_confirmacion_lista': {}, 'line_ids': {}})
+        self.assertEqual(resultado[0]['pricelist_id'], self.lista_b.id)
+        self.assertFalse(resultado[0]['incomel_confirmacion_lista'])
+        self.assertFalse(lead.line_ids)
+        self.assertEqual(cliente.specific_property_product_pricelist, self.lista_b)
