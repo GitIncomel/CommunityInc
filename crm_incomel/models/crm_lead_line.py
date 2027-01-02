@@ -144,6 +144,7 @@ class CrmLeadLine(models.Model):
             lead = Lead.browse(vals.get('lead_id'))
             if not lead:
                 continue
+            lead._incomel_validar_lista(lead.pricelist_id, requerida=True)
             # El almacén de la línea es propio (puede haber varios por oportunidad). El de la
             # oportunidad es solo el valor sugerido cuando la línea no trae uno.
             if lead.almacen_id and not vals.get('warehouse_id'):
@@ -154,6 +155,9 @@ class CrmLeadLine(models.Model):
         if self._incomel_bloqueada():
             raise UserError('La venta ya está Confirmada en Incomel: las líneas enviadas '
                             'no se pueden modificar.')
+        if vals.get('lead_id'):
+            destino = self.env['crm.lead'].browse(vals['lead_id'])
+            destino._incomel_validar_lista(destino.pricelist_id, requerida=True)
         return super().write(vals)
 
     def unlink(self):

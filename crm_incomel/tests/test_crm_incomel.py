@@ -104,7 +104,7 @@ class TestCrmIncomel(TransactionCase):
         self.assertEqual(linea.product_uom_id, self.producto.uom_id)
         self.assertEqual(self.lead.amount_total_lines, 240.0)
 
-    def test_precio_se_recalcula_al_cambiar_cantidad_y_lista(self):
+    def test_precio_se_recalcula_al_cambiar_cantidad_y_lista_esta_bloqueada(self):
         self.env['product.pricelist.item'].create({
             'pricelist_id': self.pricelist.id, 'applied_on': '1_product',
             'product_tmpl_id': self.producto.product_tmpl_id.id,
@@ -112,8 +112,9 @@ class TestCrmIncomel(TransactionCase):
         self.lead.line_ids.product_uom_qty = 10
         self.assertEqual(self.lead.line_ids.price_unit, 70.0)
         otra = self.env['product.pricelist'].create({'name': 'Otra'})
-        self.lead.pricelist_id = otra
-        self.assertEqual(self.lead.line_ids.price_unit, 100.0)
+        with self.assertRaisesRegex(UserError, 'No se puede cambiar la lista de precios'):
+            self.lead.pricelist_id = otra
+        self.assertEqual(self.lead.line_ids.price_unit, 70.0)
 
     def test_descuento_en_subtotal(self):
         self.lead.line_ids.discount = 50
@@ -648,7 +649,7 @@ class TestDisponibilidadIncomel(TransactionCase):
 
     def test_p4_vista_lista_de_precios_solo_lectura_con_lineas(self):
         vista = self.env.ref('crm_incomel.crm_lead_view_form_incomel')
-        self.assertIn('readonly="remote_order_id or line_ids"', vista.arch_db)
+        self.assertIn('readonly="remote_order_id or line_ids or estado_venta ==', vista.arch_db)
 
     def test_p4_almacen_en_oportunidad(self):
         self.lead.almacen_id = self.wh1

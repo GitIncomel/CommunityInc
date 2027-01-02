@@ -25,6 +25,11 @@ PARAM_CAMPO_LINEA_CHASIS = 'crm_incomel.campo_linea_chasis'
 PARAM_CAMPO_NETFINANCE = 'crm_incomel.campo_netfinance_orden'
 PARAM_PALABRA_CREDITO = 'crm_incomel.palabra_lista_credito'
 PALABRA_CREDITO = 'CREDITO'
+# Odoo puede añadir la moneda al nombre mostrado, aunque name sea «Predeterminado».
+DOMINIO_LISTA_PERMITIDA = [
+    '!', '|', ('name', '=ilike', 'Predeterminado'),
+    ('name', '=ilike', 'Predeterminado (GTQ)'),
+]
 # Nombres técnicos probables en el sale.order / sale.order.line de Incomel (Odoo 17, campos Studio).
 # Se usa el primero que exista; si ninguno, se busca por la etiqueta del campo. Se pueden fijar
 # en CRM > Configuración > Conexión Incomel (parámetros del sistema crm_incomel.campo_*).
@@ -46,7 +51,9 @@ class CrmLead(models.Model):
     pricelist_id = fields.Many2one(
         'product.pricelist', string='Lista de precios', check_company=True,
         compute='_compute_pricelist_id', store=True, readonly=False, tracking=True,
-        domain="['|', ('company_id', '=', False), ('company_id', '=', company_id)]")
+        domain="['!', '|', ('name', '=ilike', 'Predeterminado'), "
+               "('name', '=ilike', 'Predeterminado (GTQ)'), "
+               "'|', ('company_id', '=', False), ('company_id', '=', company_id)]")
     currency_id = fields.Many2one(
         'res.currency', string='Moneda', related='pricelist_id.currency_id',
         store=True, readonly=True)
@@ -100,7 +107,30 @@ class CrmLead(models.Model):
             lead.es_lista_credito = bool(
                 lead.pricelist_id and palabra in self._normalizar(lead.pricelist_id.name))
 
+    @api.model
+    def _incomel_lista_prohibida(self, lista):
+        return bool(lista and self._normalizar(lista.name) in
+                    ('PREDETERMINADO', 'PREDETERMINADO (GTQ)'))
+
+    @api.model
+    def _incomel_validar_lista(self, lista, requerida=False):
+        if self._incomel_lista_prohibida(lista):
+            raise UserError('La lista de precios Predeterminado (GTQ) no está permitida. '
+                            'Seleccione otra lista de precios.')
+        if requerida and not lista:
+            raise UserError('Seleccione la lista de precios de la oportunidad antes de agregar productos.')
+
     def write(self, vals):
+        if 'pricelist_id' in vals:
+            nueva = vals['pricelist_id'] or False
+            cambios = self.filtered(lambda l: l.pricelist_id.id != nueva)
+            bloqueadas = cambios.filtered(lambda l: l.line_ids or l.remote_order_id
+                                          or l.estado_venta == 'confirmado')
+            if bloqueadas:
+                raise UserError('No se puede cambiar la lista de precios mientras tenga líneas '
+                                'de venta o la venta esté confirmada.')
+            if cambios:
+                self._incomel_validar_lista(self.env['product.pricelist'].browse(nueva))
         if 'almacen_id' in vals:
             nuevo_almacen = vals['almacen_id'] or False
             bloqueadas = self.filtered(
@@ -121,6 +151,8 @@ class CrmLead(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            if vals.get('pricelist_id'):
+                self._incomel_validar_lista(self.env['product.pricelist'].browse(vals['pricelist_id']))
             if not vals.get('numero_lead'):
                 vals['numero_lead'] = self.env['ir.sequence'].sudo().next_by_code(
                     'crm.lead.incomel') or False
@@ -129,14 +161,15 @@ class CrmLead(models.Model):
     @api.depends('partner_id', 'company_id')
     def _compute_pricelist_id(self):
         for lead in self:
-            if lead.line_ids and lead.pricelist_id:
-                # Con líneas la lista de precios queda fija (campo de solo lectura).
+            if lead.line_ids or lead.remote_order_id or lead.estado_venta == 'confirmado':
+                # No modificar la lista por un cambio de contacto/compañía con líneas.
                 continue
             if lead.partner_id:
                 partner = lead.partner_id.with_company(lead.company_id or self.env.company)
-                lead.pricelist_id = partner.property_product_pricelist
-            elif not lead.pricelist_id:
-                # Sin contacto: lista predeterminada de la compañía (el campo ya no se edita a mano).
+                lista = partner.property_product_pricelist
+                lead.pricelist_id = (False if lead._incomel_lista_prohibida(lista) else lista)
+            elif not lead.pricelist_id or lead._incomel_lista_prohibida(lead.pricelist_id):
+                # Sin contacto, sugerir la primera lista permitida de la compañía.
                 lead.pricelist_id = lead._incomel_lista_predeterminada()
 
     def _incomel_lista_predeterminada(self):
@@ -144,7 +177,8 @@ class CrmLead(models.Model):
         self.ensure_one()
         compania = self.company_id or self.env.company
         return self.env['product.pricelist'].search(
-            [('company_id', 'in', [False, compania.id])], order='sequence, id', limit=1)
+            DOMINIO_LISTA_PERMITIDA + [('company_id', 'in', [False, compania.id])],
+            order='sequence, id', limit=1)
 
     @api.depends('line_ids.price_subtotal', 'line_ids.price_total')
     def _compute_amount_lines(self):
@@ -298,6 +332,7 @@ class CrmLead(models.Model):
                               'disponible': float, 'precio': float, 'chasis': str,
                               'chasis_lista': [str, ...]}, ...]}
         """
+        self._incomel_validar_lista(pricelist, requerida=True)
         url, usuario, clave = self._incomel_api_config()
         params = {
             'lista_precio': self._incomel_nombre_lista(pricelist.name),
@@ -370,8 +405,7 @@ class CrmLead(models.Model):
     def action_abrir_disponibilidad_incomel(self):
         self.ensure_one()
         self._conexion_incomel()  # error claro si está desactivada
-        if not self.pricelist_id:
-            raise UserError('Seleccione la lista de precios de la oportunidad antes de agregar productos.')
+        self._incomel_validar_lista(self.pricelist_id, requerida=True)
         if not self.almacen_id:
             raise UserError('Seleccione el almacén en la oportunidad antes de agregar productos.')
         return {
@@ -610,8 +644,7 @@ class CrmLead(models.Model):
             avisos = []
         if not self.partner_id:
             raise UserError('Seleccione el cliente de la oportunidad antes de confirmar la venta.')
-        if not self.pricelist_id:
-            raise UserError('Seleccione la lista de precios de la oportunidad.')
+        self._incomel_validar_lista(self.pricelist_id, requerida=True)
         if not self.line_ids:
             raise UserError('Agregue al menos una línea en la pestaña «Líneas de la venta».')
         partner = self.partner_id.commercial_partner_id

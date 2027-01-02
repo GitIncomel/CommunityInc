@@ -28,6 +28,7 @@ class DisponibilidadWizard(models.TransientModel):
     quantity = fields.Float(string='Cantidad', default=1.0, digits='Product Unit')
     price = fields.Float(string='Precio unitario', readonly=True, digits='Product Price')
     consultado = fields.Boolean(readonly=True)
+    pricelist_consultada_id = fields.Many2one('product.pricelist', readonly=True)
     cantidad_consultada = fields.Float(readonly=True, digits='Product Unit')
     resultado_ids = fields.One2many('crm.lead.disponibilidad.wizard.line', 'wizard_id',
                                     string='Disponibilidad')
@@ -117,6 +118,7 @@ class DisponibilidadWizard(models.TransientModel):
         self.aviso = False
         self.price = 0.0
         self.cantidad_consultada = 0.0
+        self.pricelist_consultada_id = False
         self.resultado_elegido_id = False
         self.resultado_ids = [(5, 0, 0)]
 
@@ -135,6 +137,7 @@ class DisponibilidadWizard(models.TransientModel):
         """«Consulta de producto»: trae (o reutiliza) el producto por código de barras y sigue
         igual que con un producto existente: consulta la disponibilidad."""
         self.ensure_one()
+        self.lead_id._incomel_validar_lista(self.pricelist_id, requerida=True)
         faltan = []
         if not self.almacen_id:
             faltan.append('Almacén')
@@ -150,7 +153,7 @@ class DisponibilidadWizard(models.TransientModel):
         self.resultado_ids.unlink()
         self.write({'product_id': producto.id, 'consultado': False, 'aviso': False,
                     'resultado_elegido_id': False, 'chasis_elegido_id': False,
-                    'cantidad_consultada': 0.0, 'price': 0.0})
+                    'cantidad_consultada': 0.0, 'pricelist_consultada_id': False, 'price': 0.0})
         try:
             with self.env.cr.savepoint():
                 return self.action_consultar_disponibilidad()
@@ -160,6 +163,7 @@ class DisponibilidadWizard(models.TransientModel):
 
     def action_consultar_disponibilidad(self):
         self.ensure_one()
+        self.lead_id._incomel_validar_lista(self.pricelist_id, requerida=True)
         if not self.product_id:
             raise UserError('Seleccione el producto.')
         if not self.product_id.barcode:
@@ -178,6 +182,7 @@ class DisponibilidadWizard(models.TransientModel):
         self.write({
             'price': resp.get('price') or 0.0,
             'cantidad_consultada': self.quantity,
+            'pricelist_consultada_id': self.pricelist_id.id,
             'consultado': bool(valores),
             'resultado_elegido_id': False,
             'chasis_elegido_id': False,
@@ -236,6 +241,9 @@ class DisponibilidadWizard(models.TransientModel):
         elegido = self.resultado_elegido_id
         if not self.consultado or not elegido or elegido.wizard_id != self:
             raise UserError('Consulte la disponibilidad y elija el almacén de donde tomar el producto.')
+        self.lead_id._incomel_validar_lista(self.pricelist_id, requerida=True)
+        if self.pricelist_consultada_id != self.pricelist_id:
+            raise UserError('La lista de precios cambió después de la consulta. Consulte nuevamente la disponibilidad.')
         if not elegido.warehouse_id:
             raise UserError(
                 'No existe en este sistema un almacén que corresponda a «%s» (%s). '

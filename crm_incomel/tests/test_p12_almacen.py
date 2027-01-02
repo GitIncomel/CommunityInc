@@ -13,7 +13,9 @@ class TestP12Almacen(TransactionCase):
         cls.wh1 = Wh.search([], limit=1)
         cls.wh2 = Wh.create({'name': 'Almacén P12', 'code': 'P12'})
         cls.producto = cls.env['product.product'].create({'name': 'Prod P12', 'sale_ok': True})
-        cls.lead = cls.env['crm.lead'].create({'name': 'Op P12', 'type': 'opportunity'})
+        cls.lista = cls.env['product.pricelist'].create({'name': 'Lista P12'})
+        cls.lead = cls.env['crm.lead'].create({'name': 'Op P12', 'type': 'opportunity',
+                                              'pricelist_id': cls.lista.id})
 
     def _linea(self, lead, wh=None):
         vals = {'lead_id': lead.id, 'product_id': self.producto.id}

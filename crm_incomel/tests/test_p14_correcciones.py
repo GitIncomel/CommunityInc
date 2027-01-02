@@ -41,9 +41,9 @@ class TestP14(TransactionCase):
              'chasis_lista': chasis1}]}
 
     # --- 1. Lista de precios
-    def test_lista_de_precios_solo_lectura_en_la_vista(self):
+    def test_lista_de_precios_solo_lectura_con_lineas_en_la_vista(self):
         arch = self.env.ref('crm_incomel.crm_lead_view_form_incomel').arch_db
-        self.assertRegex(arch, r'<field name="pricelist_id"[^>]*readonly="1"')
+        self.assertRegex(arch, r'<field name="pricelist_id"[^>]*readonly="remote_order_id or line_ids or estado_venta ==')
 
     def test_lista_de_precios_sale_del_contacto(self):
         self.assertEqual(self.lead.pricelist_id, self.lista)
